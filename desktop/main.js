@@ -143,7 +143,8 @@ ipcMain.handle('surface:run', (_e, o) => runJob('surface', async (ctl, progress)
   if (!d.sizeBytes) throw new Error('Nie znam rozmiaru dysku.');
   let dev;
   try { dev = await surface.openDevice(d.devicePath); }
-  catch (e) { throw new Error(`Nie można otworzyć dysku do odczytu (${e.code || e.message}). Uruchom program jako administrator (Linux: jako root).`); }
+  catch (e) { const hint = e.code === 'EPERM' || e.code === 'EACCES' ? ' Uruchom program jako administrator (Linux: jako root).' : '';
+    throw new Error(`Nie można otworzyć dysku do odczytu (${e.code || e.message}).${hint}`); }
   try {
     const r = await surface.scanSurface(dev.read, d.sizeBytes, { block: o.block || MiB, stride: o.stride || 1 }, progress, ctl);
     return { ...r, verdict: surface.verdictFor(r), driveId: d.id };

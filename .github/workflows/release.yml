@@ -6,7 +6,7 @@ on:
     inputs:
       tag:
         description: 'Tag wydania, do którego dołączyć pliki'
-        default: 'v0.2.0'
+        default: 'v0.2.1'
 permissions:
   contents: write
 jobs:
@@ -31,6 +31,14 @@ jobs:
         run: npm run dist:win -- --publish never
       - name: Próba dołączonych narzędzi na zbudowanej aplikacji
         run: node tools/smoke.js "desktop/dist/win-unpacked/resources/tools"
+      - name: Próba skanu powierzchni środowiskiem aplikacji
+        shell: pwsh
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: |
+          $p = Start-Process -FilePath "desktop\dist\win-unpacked\Disk Tools by Paker.exe" -ArgumentList 'tools/smoke-surface.js' -Wait -PassThru -NoNewWindow -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Get-Content out.txt, err.txt
+          if ($p.ExitCode -ne 0) { throw "skan powierzchni nie działa" }
       - name: Instalator (NSIS)
         shell: pwsh
         run: |
