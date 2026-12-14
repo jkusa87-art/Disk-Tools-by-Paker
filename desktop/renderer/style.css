@@ -3,6 +3,7 @@
   --good: #2e7d32; --warn: #ef6c00; --bad: #c62828; --info: #546e7a;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body { font-family: "Segoe UI", system-ui, Roboto, sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; font-size: 14px; }
 header { background: var(--head); color: #fff; padding: 10px 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }

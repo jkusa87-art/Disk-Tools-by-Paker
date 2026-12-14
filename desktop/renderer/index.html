@@ -81,7 +81,7 @@
       <div class="tab" id="tab-bench" hidden>
         <div class="panel">
           <h3>Pomiar prędkości odczytu i zapisu</h3>
-          <p class="note">Sekwencyjny 1 MiB i 128 KiB, losowy 4K (głębokość kolejki 1 i 32) oraz pliki różnej wielkości, od 4 KiB do 256 MiB. Zapis jest synchronizowany z dyskiem. Pamięć podręczna systemu może nieco zawyżać odczyty przy małym pliku testowym.</p>
+          <p class="note">Te same cztery testy co w CrystalDiskMark: sekwencyjny 1 MiB i losowy 4K (różne głębokości kolejki), a do tego pliki różnej wielkości, od 4 KiB do 256 MiB. W Windows pomiar omija pamięć podręczną (silnik DiskSpd).</p>
           <div class="form">
             <label>Dysk/folder: <select id="benchVol" class="volSel"></select></label>
             <button class="pickDir" data-for="benchVol">Wybierz folder…</button>

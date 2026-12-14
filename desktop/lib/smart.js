@@ -99,6 +99,7 @@ function parseSmartctl(j) {
     s.dataWrittenBytes = n.data_units_written != null ? n.data_units_written * 512000 : null;
     s.dataReadBytes = n.data_units_read != null ? n.data_units_read * 512000 : null;
   }
+  readDeviceStatistics(j, s);
   const meta = {};
   if (j.model_name) meta.model = j.model_name;
   if (j.serial_number) meta.serial = j.serial_number;
@@ -114,6 +115,19 @@ function parseSmartctl(j) {
   if (j.physical_block_size) meta.physicalBlock = j.physical_block_size;
   if (j.trim && typeof j.trim.supported === 'boolean') meta.trim = j.trim.supported;
   return { smart: s, meta };
+}
+
+// Statystyki urządzenia ATA (log 0x04) są ujednolicone między producentami, w przeciwieństwie do atrybutów 241/242.
+function readDeviceStatistics(j, s) {
+  const pages = j.ata_device_statistics && j.ata_device_statistics.pages;
+  if (!Array.isArray(pages)) return;
+  const all = pages.flatMap((p) => p.table || []);
+  const get = (name) => { const e = all.find((x) => x.name === name); return e && e.value != null && (!e.flags || e.flags.valid !== false) ? Number(e.value) : null; };
+  const block = j.logical_block_size || 512;
+  const w = get('Logical Sectors Written'), r = get('Logical Sectors Read'), used = get('Percentage Used Endurance Indicator');
+  if (w != null) s.dataWrittenBytes = w * block;
+  if (r != null) s.dataReadBytes = r * block;
+  if (used != null && j.rotation_rate === 0) { s.percentUsed = used; s.lifeLeftPct = Math.max(0, 100 - used); }
 }
 
 function fillFromAttributes(s) {
@@ -186,7 +200,7 @@ function interpret(d) {
     if (d.health && d.health !== 'Healthy') add(d.health === 'Unhealthy' ? 'bad' : 'warn', 'Stan z systemu Windows', `Windows zgłasza stan: ${d.health}.`);
     else add('info', 'Brak danych SMART', d.busType === 'USB'
       ? 'Ta obudowa USB nie przekazuje danych SMART. To normalne dla pendrive\'ów i wielu tanich obudów; zdrowie sprawdź testem pojemności i stabilności.'
-      : 'Nie udało się odczytać SMART. Uruchom program jako administrator lub zainstaluj smartmontools (smartctl) dla pełnych danych.');
+      : 'Dysk albo jego sterownik nie udostępnia danych SMART. Zdarza się to przy kontrolerach RAID (np. Intel RST/VMD w laptopach) i dyskach wirtualnych.');
     out.status = d.health === 'Unhealthy' ? 'bad' : 'unknown';
     return out;
   }

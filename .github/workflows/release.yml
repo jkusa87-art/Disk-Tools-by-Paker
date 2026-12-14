@@ -2,6 +2,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: ['v0.2']          # próbne budowanie: pliki jako artefakty, bez wydania
   workflow_dispatch:
     inputs:
       tag:
@@ -21,9 +22,16 @@ jobs:
         run: |
           npm install
           npm test
+      - name: Dołączane narzędzia (smartctl, DiskSpd)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/fetch-tools.ps1
       - name: Build folderu aplikacji
         working-directory: desktop
         run: npm run dist:win -- --publish never
+      - name: Próba dołączonych narzędzi na zbudowanej aplikacji
+        run: node tools/smoke.js "desktop/dist/win-unpacked/resources/tools"
       - name: Instalator (NSIS)
         shell: pwsh
         run: |
@@ -47,6 +55,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Dołączane narzędzia (smartctl i jego źródła)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/fetch-tools.sh
+      - uses: softprops/action-gh-release@v2          # kod źródłowy smartmontools (GPL) obok programu
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: smartmontools-src/*.tar.gz
       - name: Testy i AppImage
         working-directory: desktop
         run: |
