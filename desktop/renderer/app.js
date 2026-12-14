@@ -127,19 +127,6 @@
 
   function metric(k, v, unit) { if (v == null || v === '') return ''; return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
 
-  // Z dziennika NVMe pokazujemy tylko to, czego nie ma już w kafelkach powyżej.
-  const NVME_ROWS = [
-    ['criticalWarning', 'Krytyczne ostrzeżenia', (v) => (v ? '0x' + v.toString(16) : 'brak')],
-    ['spareThreshold', 'Próg alarmowy zapasu komórek', (v) => v + ' %'],
-    ['hostReads', 'Polecenia odczytu'], ['hostWrites', 'Polecenia zapisu'],
-    ['errorLogEntries', 'Wpisy w dzienniku błędów']
-  ];
-  function nvmeTable(n) {
-    if (!n) return '';
-    const rows = NVME_ROWS.filter(([k]) => n[k] != null).map(([k, name, f]) => `<tr><td>${name}</td><td class="num">${esc(f ? f(n[k]) : n[k].toLocaleString('pl-PL'))}</td></tr>`).join('');
-    return rows ? `<div class="panel tbl"><h3>Dodatkowe dane NVMe</h3><table>${rows}</table></div>` : '';
-  }
-
   function summaryText(d) {
     const s = d.smart || {}, info = d.smartInfo || { findings: [] };
     const lines = [`${d.model} · ${d.busType} · ${fsi(d.sizeBytes)}`, `Nr seryjny: ${d.serial || '—'} · firmware: ${d.firmware || '—'}`];
@@ -180,6 +167,7 @@
       ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
       <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}</ul></div>
       <div class="grid">
+        <h3 class="sect">Dane SMART odczytane z dysku</h3>
         ${metric('Temperatura', s.temperatureC, '°C')}
         ${metric('Godziny pracy', s.powerOnHours != null ? fhours(s.powerOnHours) : null)}
         ${metric('Liczba włączeń', s.powerCycles)}
@@ -194,8 +182,12 @@
         ${metric('Błędy nośnika', n.mediaErrors)}
         ${metric('Prędkość obrotowa', d.rotationRpm ? d.rotationRpm + ' obr/min' : null)}
         ${metric('Łącze', d.extra && (d.extra.linkSpeed || d.extra.sataVersion))}
+        ${metric('Krytyczne ostrzeżenia', n.criticalWarning == null ? null : n.criticalWarning ? '0x' + n.criticalWarning.toString(16) : 'brak')}
+        ${metric('Próg alarmowy zapasu komórek', n.spareThreshold, '%')}
+        ${metric('Polecenia odczytu', n.hostReads != null ? n.hostReads.toLocaleString('pl-PL') : null)}
+        ${metric('Polecenia zapisu', n.hostWrites != null ? n.hostWrites.toLocaleString('pl-PL') : null)}
+        ${metric('Wpisy w dzienniku błędów', n.errorLogEntries)}
       </div>
-      ${nvmeTable(s.nvme)}
       <div class="panel"><h3>Kto to naprawdę zrobił?</h3>
         <div class="kv">${idRows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
         ${notes.length ? `<ul class="findings">${notes.join('')}</ul>` : ''}
