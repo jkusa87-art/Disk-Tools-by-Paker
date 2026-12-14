@@ -66,8 +66,19 @@ function downsample(arr, max) {
 }
 
 // Otwarcie urządzenia do odczytu. Windows: \\.\PHYSICALDRIVEn, Linux: /dev/sdX – oba wymagają uprawnień.
+// Node potrafi „poprawić” ścieżkę urządzenia (dokleić ukośnik na końcu) i Windows zwraca wtedy EINVAL.
+// Ścieżka podana jako Buffer omija tę przeróbkę.
+function deviceCandidates(devicePath) {
+  if (!devicePath.startsWith('\\\\.\\')) return [devicePath];
+  return [Buffer.from(devicePath), Buffer.from(devicePath.replace('\\\\.\\', '\\\\?\\')), devicePath];
+}
+
 async function openDevice(devicePath) {
-  const fh = await fs.promises.open(devicePath, 'r');
+  let fh, error;
+  for (const p of deviceCandidates(devicePath)) {
+    try { fh = await fs.promises.open(p, 'r'); break; } catch (e) { error = error || e; }
+  }
+  if (!fh) throw error;
   return {
     read: async (offset, buf) => { const { bytesRead } = await fh.read(buf, 0, buf.length, offset); if (bytesRead === 0) throw Object.assign(new Error('EOF'), { code: 'EIO' }); return bytesRead; },
     close: () => fh.close()
@@ -80,4 +91,4 @@ function verdictFor(r) {
   return { level: 'good', text: 'Cała skanowana powierzchnia czytelna, bez wolnych bloków.' };
 }
 
-module.exports = { scanSurface, openDevice, verdictFor, THRESH };
+module.exports = { scanSurface, openDevice, deviceCandidates, verdictFor, THRESH };
