@@ -1,0 +1,456 @@
+'use strict';
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ───────── formatowanie ─────────
+  const U = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  const fb = (n, d = 2) => { if (n == null || !isFinite(n)) return '—'; let v = Math.abs(n), i = 0; while (v >= 1024 && i < 4) { v /= 1024; i++; } return (i ? v.toFixed(d) : Math.round(v)).toString().replace('.', ',') + ' ' + U[i]; };
+  const SI = ['B', 'kB', 'MB', 'GB', 'TB'];
+  const fsi = (n) => { if (n == null || !isFinite(n)) return '—'; let v = n, i = 0; while (v >= 1000 && i < 4) { v /= 1000; i++; } return (i ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)).toString().replace('.', ',') + ' ' + SI[i]; };
+  const fn = (v, d = 1) => (v == null || !isFinite(v) ? '—' : Number(v).toFixed(d).replace('.', ','));
+  const fdur = (s) => { if (s == null) return '—'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`; };
+  const fhours = (h) => { if (h == null) return '—'; const d = Math.floor(h / 24); return d >= 365 ? `${h.toLocaleString('pl-PL')} h (${(d / 365).toFixed(1).replace('.', ',')} roku)` : d >= 1 ? `${h.toLocaleString('pl-PL')} h (${d} dni)` : `${h} h`; };
+
+  // ───────── stan ─────────
+  const state = { drives: [], sel: null, platform: '', admin: false, smartctl: null, smart: {}, customDirs: [], running: null, res: {}, live: {} };
+  const cur = () => state.drives.find((d) => d.id === state.sel) || null;
+  const curFull = () => (state.sel && state.smart[state.sel] && state.smart[state.sel].drive) || cur();
+
+  function applyDyn(root) {
+    $$('[data-w]', root).forEach((e) => { e.style.width = e.dataset.w + '%'; });
+    $$('[data-left]', root).forEach((e) => { e.style.left = e.dataset.left + '%'; e.style.width = (e.dataset.tw || 0.4) + '%'; });
+    $$('[data-ring]', root).forEach((e) => { const [col, pct] = e.dataset.ring.split(','); e.style.background = `conic-gradient(${col} ${pct * 3.6}deg, #cfd8dc 0)`; });
+  }
+
+  // ───────── wykres liniowy na canvas ─────────
+  function chart(cv, series, o = {}) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 800, H = parseInt(cv.getAttribute('height'), 10) || 160;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const c = cv.getContext('2d'); c.scale(dpr, dpr);
+    c.clearRect(0, 0, W, H);
+    const L = 48, R = 10, T = 8, B = 22;
+    let xmax = 0, ymax = 0;
+    for (const s of series) { s.x.forEach((v) => { if (v > xmax) xmax = v; }); s.y.forEach((v) => { if (v > ymax) ymax = v; }); }
+    if (o.xmax) xmax = o.xmax;
+    if (!xmax) xmax = 1;
+    const nice = (v) => { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+    ymax = nice(ymax * 1.05);
+    c.font = '11px "Segoe UI", sans-serif'; c.fillStyle = '#607d8b'; c.strokeStyle = '#eceff1'; c.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = T + (H - T - B) * (1 - i / 4);
+      c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke();
+      c.textAlign = 'right'; c.fillText(String(Math.round(ymax * i / 4)), L - 6, y + 4);
+    }
+    c.textAlign = 'center';
+    for (let i = 0; i <= 5; i++) { const x = L + (W - L - R) * i / 5; c.fillText((o.xFmt || ((v) => v.toFixed(0)))(xmax * i / 5), x, H - 6); }
+    const px = (v) => L + (W - L - R) * (v / xmax), py = (v) => T + (H - T - B) * (1 - v / ymax);
+    for (const s of series) {
+      c.strokeStyle = s.color; c.lineWidth = 1.6; c.beginPath();
+      s.x.forEach((xv, i) => { const X = px(xv), Y = py(s.y[i]); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
+      c.stroke();
+    }
+    (o.hlines || []).forEach((h) => { c.strokeStyle = h.color; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(L, py(h.y)); c.lineTo(W - R, py(h.y)); c.stroke(); c.setLineDash([]); c.fillStyle = h.color; c.textAlign = 'left'; c.fillText(h.label, L + 6, py(h.y) - 4); });
+    (o.vlines || []).forEach((v) => { c.strokeStyle = v.color; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(px(v.x), T); c.lineTo(px(v.x), H - B); c.stroke(); c.setLineDash([]); c.fillStyle = v.color; c.textAlign = 'left'; c.fillText(v.label, px(v.x) + 4, T + 12); });
+    if (series.length > 1 || o.legend) {
+      let x = L + 8;
+      series.forEach((s) => { if (!s.name) return; c.fillStyle = s.color; c.fillRect(x, T + 2, 10, 10); c.fillStyle = '#455a64'; c.textAlign = 'left'; c.fillText(s.name, x + 14, T + 11); x += 24 + c.measureText(s.name).width; });
+    }
+  }
+
+  // ───────── baner, lista dysków ─────────
+  function renderBanner() {
+    const b = $('#banner'); const parts = [];
+    if (state.platform === 'win32' && !state.admin) parts.push('<div class="banner-row">Program działa bez uprawnień administratora. Do pełnych danych SMART i skanu powierzchni uruchom go jako administrator. <button data-act="admin">Uruchom jako administrator</button></div>');
+    else if (state.platform === 'linux' && !state.admin) parts.push('<div class="banner-row">Bez uprawnień roota nie odczytamy SMART ani nie przeskanujemy powierzchni. Uruchom program przez sudo.</div>');
+    if (!state.smartctl) parts.push('<div class="banner-row">Dla pełnych danych SMART (dyski USB, NVMe, producent kontrolera) zainstaluj darmowe smartmontools: program użyje go automatycznie. <button data-act="smartmontools">Pobierz smartmontools</button></div>');
+    b.className = 'banner'; b.innerHTML = parts.join('');
+    b.hidden = !parts.length;
+  }
+
+  function badge(d) {
+    const s = d.smartInfo && d.smartInfo.status;
+    return s === 'good' ? '<span class="pill good">zdrowy</span>' : s === 'warn' ? '<span class="pill warn">uwaga</span>' : s === 'bad' ? '<span class="pill bad">zły stan</span>' : '';
+  }
+
+  function renderDriveList() {
+    const el = $('#driveList');
+    if (!state.drives.length) { el.innerHTML = '<div class="empty">Nie znaleziono dysków.</div>'; return; }
+    el.innerHTML = state.drives.map((d) => `
+      <div class="drive${d.id === state.sel ? ' sel' : ''}" data-id="${esc(d.id)}">
+        <div class="nm">${esc(d.model || 'Dysk ' + d.index)}</div>
+        <div class="mt"><span class="pill${d.busType === 'USB' ? ' usb' : ''}">${esc(d.busType)}</span><span class="pill">${esc(d.mediaType)}</span><span>${fsi(d.sizeBytes)}</span>${badge(d)}</div>
+        <div class="mt">${(d.volumes || []).map((v) => esc(v.mount.replace(/\\$/, ''))).join(' ')}</div>
+      </div>`).join('');
+  }
+
+  async function refreshDrives(keepSel) {
+    $('#driveList').innerHTML = '<div class="empty">Odczytuję dyski…</div>';
+    try {
+      const r = await window.paker.listDrives();
+      state.drives = r.drives; state.platform = r.platform; state.admin = r.admin; state.smartctl = r.smartctl;
+      renderBanner();
+      const keep = keepSel && state.drives.find((d) => d.id === state.sel);
+      state.sel = keep ? state.sel : (state.drives.find((d) => d.removable) || state.drives[0] || {}).id || null;
+      renderDriveList();
+      onSelect();
+    } catch (e) {
+      $('#driveList').innerHTML = `<div class="empty">Błąd: ${esc(e.message)}</div>`;
+    }
+  }
+
+  function onSelect() {
+    fillVolSelects();
+    const d = cur();
+    $('#surfDrive').textContent = d ? `${d.model} (${fsi(d.sizeBytes)})` : '—';
+    if (d) loadSmart(); else $('#infoBody').innerHTML = '<div class="empty">Wybierz dysk z listy po lewej.</div>';
+  }
+
+  // ───────── zakładka: stan dysku ─────────
+  async function loadSmart() {
+    const id = state.sel;
+    $('#infoBody').innerHTML = '<div class="empty">Odczytuję dane SMART…</div>';
+    try {
+      const r = await window.paker.readSmart(id);
+      state.smart[id] = r;
+      const i = state.drives.findIndex((d) => d.id === id);
+      if (i >= 0) { state.drives[i] = { ...state.drives[i], smartInfo: r.drive.smartInfo }; renderDriveList(); }
+      if (id === state.sel) renderInfo(r);
+    } catch (e) {
+      $('#infoBody').innerHTML = `<div class="empty">Błąd: ${esc(e.message)}</div>`;
+    }
+  }
+
+  function metric(k, v, unit) { return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
+
+  function renderInfo(r) {
+    const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
+    const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
+    const score = info.score == null ? 0 : info.score;
+    const statusText = { good: 'Dobry stan', warn: 'Wymaga uwagi', bad: 'Zły stan', unknown: 'Brak danych' }[info.status];
+    const idRows = [];
+    idRows.push(['Marka / model', d.model]);
+    if (d.usbId) {
+      idRows.push(['Identyfikator USB', `${d.usbId.vid.toUpperCase()}:${(d.usbId.pid || '').toUpperCase()}`]);
+      idRows.push(['Producent (wg identyfikatora USB)', d.usbId.vendorName ? `${d.usbId.vendorName} (${d.usbId.role === 'ctrl' ? 'producent kontrolera' : 'marka'})` : 'nieznany']);
+    }
+    if (d.pciId && d.pciId.name) idRows.push(['Producent kontrolera (PCI)', `${d.pciId.name} (${d.pciId.vid.toUpperCase()})`]);
+    idRows.push(['Producent pamięci NAND', d.nand && d.nand.maker ? `${d.nand.maker} (${d.nand.certainty})` : 'nieustalono: dokładny układ da się odczytać tylko poleceniem producenta kontrolera']);
+    const notes = []; if (d.usbId) { if (d.usbId.mismatch) notes.push(`<li class="${d.usbId.mismatch.level === 'high' ? 'bad' : 'warn'}">${esc(d.usbId.mismatch.text)}</li>`); (d.usbId.notes || []).forEach((t) => notes.push(`<li class="info">${esc(t)}</li>`)); }
+    const warns = (r.warnings || []).map((w) => `<li class="bad">Pogorszenie: ${esc(w.text)}</li>`).join('');
+    const attrs = (s.attributes || []);
+    const vols = (d.volumes || []).map((v) => `<div><b>${esc(v.mount)}</b> ${esc(v.label)} <span class="note">${esc(v.fs)} · ${v.size ? fb(v.size) : ''}${v.free != null ? ` · wolne ${fb(v.free)}` : ''}</span>${v.size && v.free != null ? `<div class="usage"><i data-w="${Math.round((1 - v.free / v.size) * 100)}"></i></div>` : ''}</div>`).join('');
+    $('#infoBody').innerHTML = `
+      <div class="panel hero">
+        <div class="ring" data-ring="${col},${score}"><b>${info.score == null ? '—' : score}</b></div>
+        <div class="grow">
+          <div class="nm">${esc(d.model)} <span class="pill ${info.status}">${statusText}</span></div>
+          <div class="sb">${esc(d.busType)} · ${esc(d.mediaType)} · ${fsi(d.sizeBytes)} (${fb(d.sizeBytes)}) · nr seryjny ${esc(d.serial || '—')} · firmware ${esc(d.firmware || '—')}</div>
+          <div class="sb">${d.smartctl ? 'Źródło SMART: smartctl' : (s.source === 'wmi' ? 'Źródło SMART: Windows (WMI)' : (s.source === 'storage' ? 'Źródło: liczniki Windows Storage' : ''))}</div>
+        </div>
+        <button id="btnSmart">Odśwież SMART</button>
+      </div>
+      ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
+      <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}</ul></div>
+      <div class="grid">
+        ${metric('Temperatura', s.temperatureC, '°C')}
+        ${metric('Godziny pracy', s.powerOnHours != null ? fhours(s.powerOnHours) : null)}
+        ${metric('Liczba włączeń', s.powerCycles)}
+        ${metric(n.percentUsed != null || s.percentUsed != null ? 'Zużycie SSD' : 'Pozostała żywotność', n.percentUsed != null ? n.percentUsed : s.percentUsed != null ? s.percentUsed : s.lifeLeftPct, '%')}
+        ${metric('Zapisano łącznie', s.dataWrittenBytes != null ? fb(s.dataWrittenBytes) : null)}
+        ${metric('Odczytano łącznie', s.dataReadBytes != null ? fb(s.dataReadBytes) : null)}
+        ${metric('Przeniesione sektory', s.reallocated)}
+        ${metric('Sektory oczekujące', s.pending)}
+        ${metric('Błędy CRC interfejsu', s.crcErrors)}
+        ${metric('Nagłe wyłączenia', n.unsafeShutdowns)}
+        ${metric('Błędy nośnika (NVMe)', n.mediaErrors)}
+        ${metric('Prędkość obrotowa', d.rotationRpm ? d.rotationRpm + ' obr/min' : (d.mediaType === 'SSD' ? 'SSD (brak)' : null))}
+        ${metric('Łącze', d.extra && (d.extra.linkSpeed || d.extra.sataVersion))}
+        ${metric('Firmware', d.firmware)}
+      </div>
+      <div class="panel"><h3>Kto to naprawdę zrobił?</h3>
+        <div class="kv">${idRows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
+        ${notes.length ? `<ul class="findings">${notes.join('')}</ul>` : ''}
+      </div>
+      ${vols ? `<div class="panel"><h3>Woluminy</h3>${vols}</div>` : ''}
+      ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
+        ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
+      <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;
+    applyDyn($('#infoBody'));
+    $('#btnSmart').onclick = loadSmart;
+  }
+
+  // ───────── wybór woluminu ─────────
+  function fillVolSelects() {
+    const d = cur();
+    $$('.volSel').forEach((sel) => {
+      const prev = sel.value;
+      const opts = [];
+      (d ? d.volumes : []).forEach((v) => opts.push([v.mount, `${v.mount} ${v.label ? '(' + v.label + ') ' : ''}${v.fs || ''}`]));
+      state.customDirs.forEach((p) => opts.push([p, `Folder: ${p}`]));
+      sel.innerHTML = opts.length ? opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') : '<option value="">(brak zamontowanych woluminów: wybierz folder)</option>';
+      if (opts.some(([v]) => v === prev)) sel.value = prev;
+      showVolInfo(sel);
+    });
+  }
+
+  async function showVolInfo(sel) {
+    const info = $('#' + sel.id + 'Info');
+    if (!info) return;
+    if (!sel.value) { info.textContent = ''; return; }
+    try {
+      const r = await window.paker.dirInfo(sel.value);
+      info.textContent = `Wolne ${fb(r.free)} z ${fb(r.total)}${r.system ? ' · to dysk systemowy' : ''}`;
+    } catch { info.textContent = ''; }
+  }
+
+  // ───────── zadania: pasek i postęp ─────────
+  function setRunning(kind) {
+    state.running = kind;
+    ['capStart', 'benchStart', 'slcStart', 'surfStart'].forEach((id) => { $('#' + id).disabled = !!kind; });
+    $('#job').hidden = !kind;
+    if (!kind) $('#jobBar').style.width = '0';
+  }
+  const JOB_NAMES = { cap: 'Test pojemności', bench: 'Pomiar prędkości', slc: 'Test wypełnienia', surface: 'Skan powierzchni' };
+
+  function jobUi(title, text, frac) {
+    $('#jobTitle').textContent = title; $('#jobText').textContent = text || '';
+    if (frac != null) $('#jobBar').style.width = Math.max(0, Math.min(100, frac * 100)) + '%';
+  }
+
+  async function guard(kind, fn, outEl) {
+    if (state.running) return;
+    setRunning(kind);
+    jobUi(JOB_NAMES[kind], 'start…', 0);
+    try { await fn(); }
+    catch (e) {
+      const msg = String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      $$('.errbox', outEl).forEach((x) => x.remove());
+      outEl.insertAdjacentHTML('afterbegin', `<div class="panel errbox"><div class="verdict bad">Nie udało się: ${esc(msg)}</div></div>`);
+      outEl.hidden = false;
+    }
+    finally { setRunning(null); updateReport(); }
+  }
+
+  window.paker.onProgress((p) => {
+    if (p.kind === 'cap') {
+      const stage = p.stage === 'stabilność' ? `stabilność (przejście ${p.pass}/${p.passes})` : (p.phase === 'write' ? 'zapis' : 'weryfikacja');
+      const base = p.stage === 'stabilność' ? 0 : (p.phase === 'write' ? 0 : 0.5);
+      jobUi(JOB_NAMES.cap, `${stage}: ${fn(p.mbps || 0)} MB/s${p.badBlocks ? ` · błędnych bloków: ${p.badBlocks}` : ''}`, p.stage === 'stabilność' ? ((p.pass - 1 + p.done / p.total) / p.passes) : base + 0.5 * p.done / p.total);
+      if (state.live.cap && p.mbps != null) { (p.phase === 'write' ? state.live.cap.w : state.live.cap.r).push(p.mbps); drawCapLive(); }
+    } else if (p.kind === 'bench') {
+      jobUi(JOB_NAMES.bench, `${p.test} ${p.phase === 'start' ? '' : p.phase}`, p.steps ? (p.step || 0) / p.steps + (p.frac || 0) / p.steps : null);
+    } else if (p.kind === 'slc') {
+      jobUi(JOB_NAMES.slc, `${fb(p.bytes, 1)} z ${fb(p.total, 0)} · ${fn(p.mbps, 0)} MB/s`, p.bytes / p.total);
+      if (state.live.slc) { state.live.slc.x.push(p.bytes / 1073741824); state.live.slc.y.push(p.mbps); drawSlcLive(); }
+    } else if (p.kind === 'surface') {
+      jobUi(JOB_NAMES.surface, `${fn(p.mbps, 0)} MB/s · maks. ${fn(p.maxMs, 0)} ms · błędy: ${p.errors}`, p.done);
+      if (state.live.surf) liveSurface(p);
+    }
+  });
+  window.paker.onState((s) => { if (!s.running && state.running === s.kind) { /* sprzątanie robi guard() */ } });
+
+  // ───────── test pojemności ─────────
+  function drawCapLive() {
+    const L = state.live.cap;
+    chart($('#capChart'), [
+      { x: L.w.map((_, i) => i), y: L.w, color: '#00a692', name: 'zapis' },
+      { x: L.r.map((_, i) => i), y: L.r, color: '#fb8c00', name: 'odczyt' }
+    ], { xmax: Math.max(L.w.length, L.r.length, 10), xFmt: (v) => Math.round(v) + ' blk' });
+  }
+
+  async function runCap() {
+    const dir = $('#capVol').value;
+    $('#capResult').innerHTML = '';
+    state.live.cap = { w: [], r: [] };
+    $('#capLive').hidden = false; drawCapLive();
+    await guard('cap', async () => {
+      const r = await window.paker.runCapacity({
+        dir, mode: $('input[name=capMode]:checked').value, stability: $('#capStab').checked, declaredGB: $('#capDecl').value, driveId: state.sel
+      });
+      if (r.cancelled) { $('#capResult').innerHTML = '<div class="panel">Test zatrzymano.</div>'; return; }
+      state.res.cap = r; renderCap(r);
+    }, $('#capResult'));
+  }
+
+  function renderCap({ result: c, stability: s, assessment: a }) {
+    const cls = { genuine: 'good', suspicious: 'warn', fake: 'bad', defective: 'bad', unknown: 'info' }[a.verdict];
+    const real = c.realBytes;
+    let bar = '';
+    if (c.verdict === 'ok') bar = '<div class="capbar"><i class="ok" data-w="100"></i></div>';
+    else if (c.verdict === 'fake' && real != null) {
+      const frac = Math.min(100, Math.max(0, real / c.size * 100));
+      bar = `<div class="capbar"><i class="ok" data-w="${frac}"></i><i class="no" data-w="${100 - frac}"></i></div>`;
+    } else {
+      bar = `<div class="capbar"><i class="ok" data-w="100"></i>${(c.badRanges || []).map((r) => `<span class="tick" data-left="${r.from / c.totalBlocks * 100}" data-tw="${Math.max(0.3, (r.to - r.from + 1) / c.totalBlocks * 100)}"></span>`).join('')}</div>`;
+    }
+    const stab = s ? `<div class="panel tbl"><h3>Test stabilności</h3><table><tr><th>Przejście</th><th>Wzór</th><th>Zapis</th><th>Odczyt</th><th>Błędy danych</th></tr>
+      ${s.passes.map((p, i) => `<tr class="${p.mismatches + p.errors ? 'badrow' : ''}"><td>${i + 1}</td><td>${{ prng: 'losowe', zero: 'zera', ff: 'jedynki', aa55: '0xAA / 0x55' }[p.kind]}</td><td class="num">${fn(p.writeMBps)} MB/s</td><td class="num">${fn(p.readMBps)} MB/s</td><td class="num">${p.mismatches + p.errors}</td></tr>`).join('')}</table>
+      <p class="note">Wynik: <b>${{ stable: 'stabilny', jittery: 'dane poprawne, ale prędkość gwałtownie spada', unstable: 'niestabilny: błędy danych' }[s.verdict]}</b> · gwałtownych spadków prędkości: ${s.spikes}</p></div>` : '';
+    $('#capResult').innerHTML = `
+      <div class="panel"><div class="verdict ${cls}">${esc(a.title)}</div>
+        <ul class="findings">${a.reasons.map((t) => `<li class="${cls}">${esc(t)}</li>`).join('')}</ul>
+        <p class="note">Pewność oceny: ${esc(a.confidence)}${c.mode !== 'full' && a.verdict === 'genuine' ? '. Tryb szybki nie jest dowodem: przy zakupie lub reklamacji wykonaj test pełny.' : ''}</p>
+      </div>
+      <div class="panel"><h3>Mapa pojemności</h3>${bar}
+        <div class="capleg"><span>0</span><span>${real != null && c.verdict !== 'ok' ? `prawdziwa pamięć ≈ ${fb(real)}${c.wrap && !c.wrap.exact ? ' (górna granica)' : ''}` : 'cała pojemność w porządku'}</span><span>${fb(c.size)}</span></div>
+        <div class="grid"><div class="card"><div class="k">Sprawdzone bloki</div><div class="v">${c.testedBlocks} <small>z ${c.totalBlocks}</small></div></div>
+        <div class="card"><div class="k">Bloki z błędami</div><div class="v">${c.badBlockCount}</div></div>
+        <div class="card two"><div class="k">Prędkość (zapis / odczyt)</div><div class="v"><div>${fn(c.writeMBps)}<small>MB/s</small></div><div>${fn(c.readMBps)}<small>MB/s</small></div></div></div>
+        <div class="card"><div class="k">Czas</div><div class="v">${fdur(c.elapsedSec)}</div></div></div>
+        ${c.notes && c.notes.length ? `<ul class="findings">${c.notes.map((t) => `<li class="info">${esc(t)}</li>`).join('')}</ul>` : ''}
+      </div>${stab}`;
+    applyDyn($('#capResult'));
+  }
+
+  // ───────── benchmark ─────────
+  async function runBench() {
+    $('#benchResult').innerHTML = '';
+    await guard('bench', async () => {
+      const r = await window.paker.runBenchmark({ dir: $('#benchVol').value, profile: $('#benchProfile').value });
+      if (r.cancelled) { $('#benchResult').innerHTML = '<div class="panel">Pomiar zatrzymano.</div>'; return; }
+      state.res.bench = r; renderBench(r);
+    }, $('#benchResult'));
+  }
+
+  function renderBench(b) {
+    const two = (t, rd, wr, d = 1, extra) => `<div class="card two"><div class="k">${t}</div><div class="v"><div>${fn(rd, d)}<small>odczyt MB/s</small></div><div>${fn(wr, d)}<small>zapis MB/s</small></div></div>${extra ? `<div class="note center">${extra}</div>` : ''}</div>`;
+    const maxMB = b.files ? Math.max(...b.files.map((x) => Math.max(x.readMBps, x.writeMBps))) : 1;
+    const nm = (s) => (s >= 1048576 ? s / 1048576 + ' MiB' : s >= 1024 ? s / 1024 + ' KiB' : s + ' B');
+    $('#benchResult').innerHTML = `<div class="grid">
+      ${two('SEQ 1 MiB · Q8', b.seq1m.readMBps, b.seq1m.writeMBps)}
+      ${two('SEQ 128 KiB · Q32', b.seq128k.readMBps, b.seq128k.writeMBps)}
+      ${two('RND 4K · Q32', b.rnd4kQ32.readMBps, b.rnd4kQ32.writeMBps, 2, `${Math.round(b.rnd4kQ32.readIops).toLocaleString('pl-PL')} / ${Math.round(b.rnd4kQ32.writeIops).toLocaleString('pl-PL')} IOPS`)}
+      ${two('RND 4K · Q1', b.rnd4kQ1.readMBps, b.rnd4kQ1.writeMBps, 2, `${Math.round(b.rnd4kQ1.readIops).toLocaleString('pl-PL')} / ${Math.round(b.rnd4kQ1.writeIops).toLocaleString('pl-PL')} IOPS · opóźnienie ${fn(b.rnd4kQ1.readLatencyUs, 0)} µs`)}
+    </div>
+    ${b.files ? `<div class="panel tbl bars"><h3>Pliki różnej wielkości <small>(jak kopiowanie w Eksploratorze)</small></h3><table><tr><th>Rozmiar pliku</th><th>Plików</th><th>Zapis</th><th></th><th>Odczyt</th><th></th></tr>
+      ${b.files.map((x) => `<tr><td>${nm(x.size)}</td><td class="num">${x.count}</td><td class="num">${fn(x.writeMBps)} MB/s<br><small>${Math.round(x.writeFilesPerSec)} plików/s</small></td><td class="b"><div class="bb" data-w="${x.writeMBps / maxMB * 100}"></div></td><td class="num">${fn(x.readMBps)} MB/s<br><small>${Math.round(x.readFilesPerSec)} plików/s</small></td><td class="b"><div class="bb" data-w="${x.readMBps / maxMB * 100}"></div></td></tr>`).join('')}</table></div>` : ''}
+    ${(b.notes || []).map((t) => `<p class="note">${esc(t)}</p>`).join('')}`;
+    applyDyn($('#benchResult'));
+  }
+
+  // ───────── bufor SLC ─────────
+  function drawSlcLive() { const L = state.live.slc; chart($('#slcChart'), [{ x: L.x, y: L.y, color: '#00a692' }], { xFmt: (v) => v.toFixed(0) + ' GiB' }); }
+
+  async function runSlc() {
+    $('#slcPanel').hidden = false; $('#slcText').textContent = '';
+    state.live.slc = { x: [], y: [] }; drawSlcLive();
+    await guard('slc', async () => {
+      const r = await window.paker.runFill({ dir: $('#slcVol').value, gib: Number($('#slcGiB').value) });
+      state.res.slc = r;
+      const a = r.analysis, G = 1073741824;
+      const hl = [], vl = [];
+      if (a.burstMBps) hl.push({ y: a.burstMBps, color: '#43a047', label: `szczyt ${Math.round(a.burstMBps)} MB/s` });
+      if (a.cacheBytes != null) { vl.push({ x: a.cacheBytes / G, color: '#e53935', label: `koniec bufora ≈ ${fn(a.cacheBytes / G, 1)} GiB` }); hl.push({ y: a.sustainedMBps, color: '#e53935', label: `po buforze ${Math.round(a.sustainedMBps)} MB/s` }); }
+      chart($('#slcChart'), [{ x: r.samples.map((s) => s.bytes / G), y: r.samples.map((s) => s.mbps), color: '#00a692' }], { xFmt: (v) => v.toFixed(0) + ' GiB', hlines: hl, vlines: vl });
+      $('#slcText').textContent = (r.cancelled ? 'Zatrzymano wcześniej. ' : '') + (r.error ? `Zapis przerwany (${r.error.code}). ` : '') + a.text;
+      state.live.slc = null;
+    }, $('#slcPanel'));
+  }
+
+  // ───────── skan powierzchni ─────────
+  const MS_COL = ['#43a047', '#9ccc65', '#fdd835', '#fb8c00', '#e53935', '#8e24aa', '#000000'];
+  const MS_NAMES = ['≤ 5 ms', '≤ 20 ms', '≤ 50 ms', '≤ 200 ms', '≤ 500 ms', '> 500 ms', 'błąd'];
+  const msIdx = (ms, err) => (err ? 6 : ms <= 5 ? 0 : ms <= 20 ? 1 : ms <= 50 ? 2 : ms <= 200 ? 3 : ms <= 500 ? 4 : 5);
+
+  function drawMap(cells) {
+    const cv = $('#surfMap'), cols = 100, rows = Math.ceil(cells.length / cols);
+    const W = cv.clientWidth || 900, cw = W / cols, ch = 120 / rows;
+    cv.width = W; cv.height = 120;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#eceff1'; c.fillRect(0, 0, W, 120);
+    cells.forEach((cell, i) => { if (!cell) return; c.fillStyle = MS_COL[msIdx(cell.ms, cell.err > 0)]; c.fillRect((i % cols) * cw, Math.floor(i / cols) * ch, cw - 1, ch - 1); });
+  }
+
+  function liveSurface(p) {
+    const L = state.live.surf; const idx = Math.min(L.cells.length - 1, Math.floor(p.done * L.cells.length));
+    const c = L.cells[idx];
+    if (!c) L.cells[idx] = { ms: p.ms, err: p.err ? 1 : 0 }; else { c.ms = Math.max(c.ms, p.ms); if (p.err) c.err++; }
+    L.x.push(p.done * 100); L.y.push(p.mbps || 0);
+    drawMap(L.cells); chart($('#surfChart'), [{ x: L.x, y: L.y, color: '#00a692' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
+  }
+
+  async function runSurface() {
+    const d = cur();
+    if (!d) return;
+    $('#surfPanel').hidden = false; $('#surfResult').innerHTML = '';
+    $('#surfLegend').innerHTML = MS_NAMES.map((n, i) => `<span class="lg${i}">${n}</span>`).join('');
+    $$('#surfLegend span').forEach((s, i) => s.style.setProperty('--c', MS_COL[i]));
+    state.live.surf = { cells: new Array(400).fill(null), x: [], y: [] };
+    await guard('surface', async () => {
+      const r = await window.paker.runSurface({ driveId: d.id, block: Number($('#surfBlock').value), stride: Number($('#surfStride').value) });
+      state.res.surface = r;
+      drawMap(r.cells);
+      chart($('#surfChart'), [{ x: r.speedSeries.map((_, i) => i / r.speedSeries.length * 100), y: r.speedSeries, color: '#00a692' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
+      $('#surfResult').innerHTML = `<div class="verdict ${r.verdict.level}">${esc((r.cancelled ? 'Zatrzymano. ' : '') + r.verdict.text)}</div>
+        <div class="grid"><div class="card"><div class="k">Średnia prędkość</div><div class="v">${fn(r.avgMBps)} <small>MB/s</small></div></div>
+        <div class="card"><div class="k">Min / maks.</div><div class="v">${fn(r.minMBps, 0)} / ${fn(r.maxMBps, 0)} <small>MB/s</small></div></div>
+        <div class="card"><div class="k">Najdłuższy odczyt</div><div class="v">${fn(r.maxMs, 0)} <small>ms</small></div></div>
+        <div class="card"><div class="k">Nieczytelne bloki</div><div class="v">${r.errorCount}</div></div></div>
+        <div class="panel tbl"><table><tr>${MS_NAMES.map((n) => `<th>${n}</th>`).join('')}</tr><tr>${r.buckets.map((x) => `<td class="num">${x}</td>`).join('')}</tr></table></div>`;
+      state.live.surf = null;
+    }, $('#surfResult'));
+  }
+
+  // ───────── raport ─────────
+  function reportData() {
+    const d = curFull();
+    const cap = state.res.cap;
+    return {
+      title: 'Raport dysku – Disk Tools by Paker', generated: Date.now(), drive: d,
+      capacity: cap && cap.result, stability: cap && cap.stability, assessment: cap && cap.assessment,
+      benchmark: state.res.bench, slc: state.res.slc && { analysis: state.res.slc.analysis, written: state.res.slc.written, elapsedSec: state.res.slc.elapsedSec },
+      surface: state.res.surface, surfaceVerdict: state.res.surface && state.res.surface.verdict
+    };
+  }
+
+  function updateReport() {
+    const r = state.res, parts = [];
+    if (state.sel && state.smart[state.sel]) parts.push('stan SMART');
+    if (r.cap) parts.push('test pojemności' + (r.cap.stability ? ' i stabilności' : ''));
+    if (r.bench) parts.push('pomiar prędkości');
+    if (r.slc) parts.push('test wypełnienia SLC');
+    if (r.surface) parts.push('skan powierzchni');
+    $('#repSummary').textContent = parts.length ? `W raporcie: ${parts.join(', ')}.` : 'Nie wykonano jeszcze żadnych testów. Raport będzie zawierał to, co zostało zmierzone w tej sesji.';
+  }
+
+  async function saveReport(format) {
+    const data = reportData();
+    if (format === 'csv' && !data.benchmark) { $('#repMsg').textContent = 'Najpierw wykonaj pomiar prędkości.'; return; }
+    const p = await window.paker.saveReport({ format, data: JSON.parse(JSON.stringify(data)) });
+    $('#repMsg').textContent = p ? `Zapisano: ${p}` : '';
+  }
+
+  // ───────── podpięcie ─────────
+  function bind() {
+    $('#tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tab]'); if (!b) return;
+      $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+      $$('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + b.dataset.tab; });
+      if (b.dataset.tab === 'report') updateReport();
+    });
+    $('#driveList').addEventListener('click', (e) => { const el = e.target.closest('.drive'); if (!el) return; state.sel = el.dataset.id; renderDriveList(); onSelect(); });
+    $('#banner').addEventListener('click', async (e) => {
+      const a = e.target.dataset.act;
+      if (a === 'admin') { const r = await window.paker.relaunchAdmin(); if (!r.ok) alert(r.message); }
+      if (a === 'smartmontools') window.paker.openSmartmontools();
+    });
+    $('#btnRefresh').onclick = () => refreshDrives(true);
+    $('#btnSite').onclick = () => window.paker.openSite();
+    $('#jobStop').onclick = () => { window.paker.cancel(); $('#jobText').textContent = 'zatrzymuję…'; };
+    $$('.volSel').forEach((s) => s.addEventListener('change', () => showVolInfo(s)));
+    $$('.pickDir').forEach((b) => b.addEventListener('click', async () => {
+      const p = await window.paker.pickDir(); if (!p) return;
+      if (!state.customDirs.includes(p)) state.customDirs.push(p);
+      fillVolSelects(); $('#' + b.dataset.for).value = p; showVolInfo($('#' + b.dataset.for));
+    }));
+    $('#capStart').onclick = runCap; $('#benchStart').onclick = runBench; $('#slcStart').onclick = runSlc; $('#surfStart').onclick = runSurface;
+    $('#repHtml').onclick = () => saveReport('html'); $('#repJson').onclick = () => saveReport('json'); $('#repCsv').onclick = () => saveReport('csv');
+    let f = 0; setInterval(() => { f = (f + 1) % 4; $('#logo').src = `frames/f${f}.png`; }, 450);
+    window.addEventListener('resize', () => { if (state.live.cap) drawCapLive(); if (state.live.slc) drawSlcLive(); });
+  }
+
+  bind();
+  refreshDrives(false);
+})();
