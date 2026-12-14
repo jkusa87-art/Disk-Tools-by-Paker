@@ -77,15 +77,42 @@
     return s === 'good' ? '<span class="pill good">zdrowy</span>' : s === 'warn' ? '<span class="pill warn">uwaga</span>' : s === 'bad' ? '<span class="pill bad">zły stan</span>' : '';
   }
 
+  // Kto to naprawdę zrobił: kontroler, NAND i (dla USB) identyfikator
+  function makerRows(d) {
+    const rows = [];
+    if (d.usbId) {
+      rows.push(['Identyfikator USB', `${d.usbId.vid.toUpperCase()}:${(d.usbId.pid || '').toUpperCase()}`]);
+      rows.push([d.usbId.role === 'ctrl' ? 'Kontroler (USB)' : 'Marka (USB)', d.usbId.vendorName || 'nieznana']);
+    }
+    if (d.pciId && d.pciId.name) rows.push(['Kontroler', d.pciId.name]);
+    rows.push(['Pamięć NAND', d.nand && d.nand.maker ? `${d.nand.maker} (${d.nand.certainty})` : 'nieustalona']);
+    return rows;
+  }
+
+  function volumeHtml(v) {
+    const used = v.size && v.free != null ? v.size - v.free : null;
+    return `<div class="vol">
+      <div class="vh"><b>${esc(v.mount.replace(/\\$/, '') || v.mount)}</b> ${esc(v.label || '')} <span>${esc(v.fs || '')}</span></div>
+      ${used != null ? `<div class="usage"><i data-w="${Math.round((used / v.size) * 100)}"></i></div>
+      <div class="vs"><span>zajęte ${fb(used)} z ${fb(v.size)}</span><span>wolne ${fb(v.free)}</span></div>` : v.size ? `<div class="vs"><span>${fb(v.size)}</span></div>` : ''}
+    </div>`;
+  }
+
   function renderDriveList() {
     const el = $('#driveList');
     if (!state.drives.length) { el.innerHTML = '<div class="empty">Nie znaleziono dysków.</div>'; return; }
-    el.innerHTML = state.drives.map((d) => `
-      <div class="drive${d.id === state.sel ? ' sel' : ''}" data-id="${esc(d.id)}">
+    el.innerHTML = state.drives.map((d) => {
+      const sel = d.id === state.sel;
+      const full = sel && state.smart[d.id] && state.smart[d.id].drive;
+      return `
+      <div class="drive${sel ? ' sel' : ''}" data-id="${esc(d.id)}">
         <div class="nm">${esc(d.model || 'Dysk ' + d.index)}</div>
-        <div class="mt"><span class="pill${d.busType === 'USB' ? ' usb' : ''}">${esc(d.busType)}</span><span class="pill">${esc(d.mediaType)}</span><span>${fsi(d.sizeBytes)}</span>${badge(d)}</div>
-        <div class="mt">${(d.volumes || []).map((v) => esc(v.mount.replace(/\\$/, ''))).join(' ')}</div>
-      </div>`).join('');
+        <div class="mt"><span class="pill${d.busType === 'USB' ? ' usb' : ''}">${esc(d.busType)}</span><span class="pill">${esc(d.mediaType)}</span><b>${fsi(d.sizeBytes)}</b>${badge(d)}</div>
+        ${(d.volumes || []).map(volumeHtml).join('')}
+        ${full ? `<div class="mk">${makerRows(full).map(([k, v]) => `<div><span>${esc(k)}</span> ${esc(v)}</div>`).join('')}</div>` : ''}
+      </div>`;
+    }).join('');
+    applyDyn(el);
   }
 
   async function refreshDrives(keepSel) {
@@ -143,29 +170,21 @@
     const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
     const score = info.score == null ? 0 : info.score;
     const statusText = { good: 'Dobry stan', warn: 'Wymaga uwagi', bad: 'Zły stan', unknown: 'Brak danych' }[info.status];
-    const idRows = [];
-    if (d.usbId) {
-      idRows.push(['Identyfikator USB', `${d.usbId.vid.toUpperCase()}:${(d.usbId.pid || '').toUpperCase()}`]);
-      idRows.push(['Producent (wg identyfikatora USB)', d.usbId.vendorName ? `${d.usbId.vendorName} (${d.usbId.role === 'ctrl' ? 'producent kontrolera' : 'marka'})` : 'nieznany']);
-    }
-    if (d.pciId && d.pciId.name) idRows.push(['Producent kontrolera (PCI)', `${d.pciId.name} (${d.pciId.vid.toUpperCase()})`]);
-    idRows.push(['Producent pamięci NAND', d.nand && d.nand.maker ? `${d.nand.maker} (${d.nand.certainty})` : 'nieustalono: dokładny układ da się odczytać tylko poleceniem producenta kontrolera']);
     const notes = []; if (d.usbId) { if (d.usbId.mismatch) notes.push(`<li class="${d.usbId.mismatch.level === 'high' ? 'bad' : 'warn'}">${esc(d.usbId.mismatch.text)}</li>`); (d.usbId.notes || []).forEach((t) => notes.push(`<li class="info">${esc(t)}</li>`)); }
     const warns = (r.warnings || []).map((w) => `<li class="bad">Pogorszenie: ${esc(w.text)}</li>`).join('');
     const attrs = (s.attributes || []);
-    const vols = (d.volumes || []).map((v) => `<div><b>${esc(v.mount)}</b> ${esc(v.label)} <span class="note">${esc(v.fs)} · ${v.size ? fb(v.size) : ''}${v.free != null ? ` · wolne ${fb(v.free)}` : ''}</span>${v.size && v.free != null ? `<div class="usage"><i data-w="${Math.round((1 - v.free / v.size) * 100)}"></i></div>` : ''}</div>`).join('');
     $('#infoBody').innerHTML = `
       <div class="panel hero">
         <div class="ring" data-ring="${col},${score}"><b>${info.score == null ? '—' : score}</b></div>
         <div class="grow">
           <div class="nm">${esc(d.model)} <span class="pill ${info.status}">${statusText}</span></div>
-          <div class="sb">${esc(d.busType)} · ${esc(d.mediaType)} · ${fsi(d.sizeBytes)} (${fb(d.sizeBytes)}) · nr seryjny ${esc(d.serial || '—')} · firmware ${esc(d.firmware || '—')}</div>
+          <div class="sb">Nr seryjny ${esc(d.serial || '—')} · firmware ${esc(d.firmware || '—')}</div>
           <div class="sb">${d.smartctl ? 'Źródło SMART: smartctl' : (s.source === 'wmi' ? 'Źródło SMART: Windows (WMI)' : (s.source === 'storage' ? 'Źródło: liczniki Windows Storage' : ''))}</div>
         </div>
         <button id="btnCopy" title="Skopiuj krótkie podsumowanie, np. dla klienta">Kopiuj</button><button id="btnSmart">Odśwież SMART</button>
       </div>
       ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
-      <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}</ul></div>
+      <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}${notes.join('')}</ul></div>
       <div class="grid">
         <h3 class="sect">Dane SMART odczytane z dysku</h3>
         ${metric('Temperatura', s.temperatureC, '°C')}
@@ -188,11 +207,6 @@
         ${metric('Polecenia zapisu', n.hostWrites != null ? n.hostWrites.toLocaleString('pl-PL') : null)}
         ${metric('Wpisy w dzienniku błędów', n.errorLogEntries)}
       </div>
-      <div class="panel"><h3>Kto to naprawdę zrobił?</h3>
-        <div class="kv">${idRows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
-        ${notes.length ? `<ul class="findings">${notes.join('')}</ul>` : ''}
-      </div>
-      ${vols ? `<div class="panel"><h3>Woluminy</h3>${vols}</div>` : ''}
       ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
         ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
       <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;

@@ -24,7 +24,7 @@ button.stop { background: var(--bad); color: #fff; padding: 3px 12px; margin-lef
 .banner button { background: #e65100; color: #fff; padding: 4px 12px; } .banner.info button { background: #1565c0; }
 
 .layout { flex: 1; display: flex; min-height: 0; }
-aside { width: 290px; flex: none; background: #eceff1; overflow: auto; padding: 12px 10px 20px; border-right: 1px solid #cfd8dc; }
+aside { width: 320px; flex: none; background: #eceff1; overflow: auto; padding: 12px 10px 20px; border-right: 1px solid #cfd8dc; }
 aside h2 { margin: 2px 8px 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
 .drive { background: #fff; border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; cursor: pointer; border: 2px solid transparent; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .drive:hover { border-color: #b2dfdb; } .drive.sel { border-color: var(--teal); }
@@ -96,3 +96,8 @@ canvas { width: 100%; display: block; }
 .card.two .note { min-width: 270px; }
 #benchResult .card.two:not(:has(.note)) { padding-right: 284px; }
 .card.two .note { width: 270px; text-align: right; }
+/* dysk po lewej: woluminy i producent w jednym kafelku */
+.vol { margin-top: 8px; font-size: 12px; } .vol .vh span { color: var(--muted); margin-left: 4px; }
+.vol .usage { height: 6px; margin-top: 3px; }
+.vol .vs { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.mk { margin-top: 9px; padding-top: 7px; border-top: 1px solid #eceff1; font-size: 12px; } .mk span { color: var(--muted); }
