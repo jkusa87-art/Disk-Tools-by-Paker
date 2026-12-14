@@ -2,12 +2,11 @@ name: Release
 on:
   push:
     tags: ['v*']
-    branches: ['v0.2']          # próbne budowanie: pliki jako artefakty, bez wydania
   workflow_dispatch:
     inputs:
       tag:
         description: 'Tag wydania, do którego dołączyć pliki'
-        default: 'v0.1.0'
+        default: 'v0.2.0'
 permissions:
   contents: write
 jobs:
