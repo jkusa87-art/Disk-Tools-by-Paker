@@ -26,7 +26,11 @@
 
   // ───────── wykres liniowy na canvas ─────────
   function chart(cv, series, o = {}) {
-    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 800, H = parseInt(cv.getAttribute('height'), 10) || 160;
+    // cv.height = … nadpisuje atrybut height, więc wysokość z HTML zapamiętujemy przed pierwszym rysowaniem,
+    // inaczej przy skalowaniu ekranu 125–200% wykres rósłby przy każdym odświeżeniu
+    if (!cv.dataset.h) cv.dataset.h = cv.getAttribute('height') || '160';
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 800, H = parseInt(cv.dataset.h, 10);
+    cv.style.height = H + 'px';
     cv.width = W * dpr; cv.height = H * dpr;
     const c = cv.getContext('2d'); c.scale(dpr, dpr);
     c.clearRect(0, 0, W, H);
@@ -44,7 +48,7 @@
       c.textAlign = 'right'; c.fillText(String(Math.round(ymax * i / 4)), L - 6, y + 4);
     }
     c.textAlign = 'center';
-    for (let i = 0; i <= 5; i++) { const x = L + (W - L - R) * i / 5; c.fillText((o.xFmt || ((v) => v.toFixed(0)))(xmax * i / 5), x, H - 6); }
+    for (let i = 0; i <= 5; i++) { const x = L + (W - L - R) * i / 5; c.textAlign = i === 5 ? 'right' : 'center'; c.fillText((o.xFmt || ((v) => v.toFixed(0)))(xmax * i / 5), x, H - 6); }
     const px = (v) => L + (W - L - R) * (v / xmax), py = (v) => T + (H - T - B) * (1 - v / ymax);
     for (const s of series) {
       c.strokeStyle = s.color; c.lineWidth = 1.6; c.beginPath();
@@ -123,24 +127,17 @@
 
   function metric(k, v, unit) { if (v == null || v === '') return ''; return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
 
-  // Dziennik stanu NVMe – odpowiednik tabeli atrybutów dysków SATA.
+  // Z dziennika NVMe pokazujemy tylko to, czego nie ma już w kafelkach powyżej.
   const NVME_ROWS = [
     ['criticalWarning', 'Krytyczne ostrzeżenia', (v) => (v ? '0x' + v.toString(16) : 'brak')],
-    ['temperatureC', 'Temperatura', (v) => v + ' °C'],
-    ['availableSpare', 'Dostępny zapas komórek', (v) => v + ' %'],
-    ['spareThreshold', 'Próg alarmowy zapasu', (v) => v + ' %'],
-    ['percentUsed', 'Zużyta żywotność', (v) => v + ' %'],
-    ['dataUnitsRead', 'Odczytane dane', (v) => fb(v * 512000)],
-    ['dataUnitsWritten', 'Zapisane dane', (v) => fb(v * 512000)],
+    ['spareThreshold', 'Próg alarmowy zapasu komórek', (v) => v + ' %'],
     ['hostReads', 'Polecenia odczytu'], ['hostWrites', 'Polecenia zapisu'],
-    ['powerCycles', 'Liczba włączeń'], ['powerOnHours', 'Godziny pracy'],
-    ['unsafeShutdowns', 'Nagłe wyłączenia'], ['mediaErrors', 'Błędy nośnika i integralności danych'],
     ['errorLogEntries', 'Wpisy w dzienniku błędów']
   ];
   function nvmeTable(n) {
     if (!n) return '';
     const rows = NVME_ROWS.filter(([k]) => n[k] != null).map(([k, name, f]) => `<tr><td>${name}</td><td class="num">${esc(f ? f(n[k]) : n[k].toLocaleString('pl-PL'))}</td></tr>`).join('');
-    return `<div class="panel tbl"><h3>Dziennik stanu NVMe</h3><table>${rows}</table></div>`;
+    return rows ? `<div class="panel tbl"><h3>Dodatkowe dane NVMe</h3><table>${rows}</table></div>` : '';
   }
 
   function summaryText(d) {
@@ -160,7 +157,6 @@
     const score = info.score == null ? 0 : info.score;
     const statusText = { good: 'Dobry stan', warn: 'Wymaga uwagi', bad: 'Zły stan', unknown: 'Brak danych' }[info.status];
     const idRows = [];
-    idRows.push(['Marka / model', d.model]);
     if (d.usbId) {
       idRows.push(['Identyfikator USB', `${d.usbId.vid.toUpperCase()}:${(d.usbId.pid || '').toUpperCase()}`]);
       idRows.push(['Producent (wg identyfikatora USB)', d.usbId.vendorName ? `${d.usbId.vendorName} (${d.usbId.role === 'ctrl' ? 'producent kontrolera' : 'marka'})` : 'nieznany']);
