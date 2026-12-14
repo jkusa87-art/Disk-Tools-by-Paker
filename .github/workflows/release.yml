@@ -1,0 +1,60 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag wydania, do którego dołączyć pliki'
+        default: 'v0.1.0'
+permissions:
+  contents: write
+jobs:
+  desktop-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Testy
+        working-directory: desktop
+        run: |
+          npm install
+          npm test
+      - name: Build folderu aplikacji
+        working-directory: desktop
+        run: npm run dist:win -- --publish never
+      - name: Instalator (NSIS)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $v = node -p "require('./desktop/package.json').version"
+          Push-Location desktop\installer
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DSRCDIR=..\dist\win-unpacked disktools.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Pop-Location
+          Copy-Item "desktop\installer\DiskTools-Setup-$v.exe" DiskTools-Windows.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-installer, path: DiskTools-Windows.exe }
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: DiskTools-Windows.exe
+  desktop-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Testy i AppImage
+        working-directory: desktop
+        run: |
+          npm install
+          npm test
+          npm run dist:linux -- --publish never
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: desktop/dist/DiskTools-Linux.AppImage

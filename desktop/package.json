@@ -1,0 +1,42 @@
+{
+  "name": "disk-tools-by-paker",
+  "productName": "Disk Tools by Paker",
+  "version": "0.1.0",
+  "description": "Disk Tools by Paker – sprawdzi każdy dysk",
+  "author": "jkusa87-art",
+  "license": "GPL-3.0",
+  "main": "main.js",
+  "homepage": "https://jkusa87-art.github.io/",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test.js",
+    "dist:win": "electron-builder --win dir --publish never",
+    "dist:linux": "electron-builder --linux AppImage --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.jkusa87art.disktools",
+    "productName": "Disk Tools by Paker",
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "renderer/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "build/icon.png",
+      "category": "System",
+      "artifactName": "DiskTools-Linux.${ext}"
+    }
+  }
+}
