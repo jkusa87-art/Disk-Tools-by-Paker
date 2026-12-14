@@ -109,24 +109,12 @@ FunctionEnd
 
 LangString T_WELCOME ${LANG_POLISH} "Disk Tools by Paker"
 LangString T_WELCOME ${LANG_ENGLISH} "Disk Tools by Paker"
-LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do sprawdzania dysków z rodziny Paker – bez reklam, bez konta i bez śledzenia.$$
-$$
-SMART, prędkość, bufor SLC, skan powierzchni oraz test, czy pendrive i karta mają naprawdę taką pojemność, jaką deklarują.$$
-$$
-Kliknij Dalej, aby kontynuować."
-LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free drive checker from the Paker family – no ads, no account and no tracking.$$
-$$
-SMART, speed, SLC cache, surface scan and a test whether a USB stick or card really has the capacity it claims.$$
-$$
-Click Next to continue."
+LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do sprawdzania dysków z rodziny Paker – bez reklam, bez konta i bez śledzenia.$\r$\n$\r$\nSMART, prędkość, bufor SLC, skan powierzchni oraz test, czy pendrive i karta mają naprawdę taką pojemność, jaką deklarują.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
+LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free drive checker from the Paker family – no ads, no account and no tracking.$\r$\n$\r$\nSMART, speed, SLC cache, surface scan and a test whether a USB stick or card really has the capacity it claims.$\r$\n$\r$\nClick Next to continue."
 LangString T_FINISH ${LANG_POLISH} "Gotowe"
 LangString T_FINISH ${LANG_ENGLISH} "Done"
-LangString T_FINISH_TEXT ${LANG_POLISH} "Disk Tools by Paker jest zainstalowany.$$
-$$
-Program niczego nie wysyła z Twojego komputera. Pełne dane SMART i skan powierzchni wymagają uruchomienia jako administrator."
-LangString T_FINISH_TEXT ${LANG_ENGLISH} "Disk Tools by Paker is installed.$$
-$$
-The program sends nothing from your computer. Full SMART data and surface scan need to run as administrator."
+LangString T_FINISH_TEXT ${LANG_POLISH} "Disk Tools by Paker jest zainstalowany.$\r$\n$\r$\nProgram niczego nie wysyła z Twojego komputera. Pełne dane SMART i skan powierzchni wymagają uruchomienia jako administrator."
+LangString T_FINISH_TEXT ${LANG_ENGLISH} "Disk Tools by Paker is installed.$\r$\n$\r$\nThe program sends nothing from your computer. Full SMART data and surface scan need to run as administrator."
 LangString T_RUN ${LANG_POLISH} "Uruchom Disk Tools by Paker"
 LangString T_RUN ${LANG_ENGLISH} "Run Disk Tools by Paker"
 LangString M_X64 ${LANG_POLISH} "Ten program wymaga 64-bitowego Windows 10 lub 11."
