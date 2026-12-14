@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disk Tools by Paker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img id="logo" class="logo" src="frames/f0.png" alt="">
+      <div>
+        <h1>Disk Tools <span>by Paker</span></h1>
+        <p class="tag">sprawdzi każdy dysk</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnRefresh" title="Odczytaj listę dysków ponownie">Odśwież dyski</button>
+      <button id="btnSite" title="Strona programu">Strona programu</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <div class="layout">
+    <aside>
+      <h2>Dyski</h2>
+      <div id="driveList" class="drive-list"></div>
+    </aside>
+
+    <section class="content">
+      <nav class="tabs" id="tabs">
+        <button data-tab="info" class="on">Stan dysku</button>
+        <button data-tab="cap">Pendrive i karty</button>
+        <button data-tab="bench">Prędkość</button>
+        <button data-tab="slc">Bufor SLC</button>
+        <button data-tab="surface">Skan powierzchni</button>
+        <button data-tab="report">Raport</button>
+      </nav>
+
+      <div id="job" class="job" hidden>
+        <div class="job-top"><b id="jobTitle">—</b><span id="jobText"></span><button id="jobStop" class="stop">Zatrzymaj</button></div>
+        <div class="bar"><i id="jobBar"></i></div>
+      </div>
+
+      <!-- Stan dysku -->
+      <div class="tab" id="tab-info">
+        <div id="infoBody" class="empty">Wybierz dysk z listy po lewej.</div>
+      </div>
+
+      <!-- Test pojemności -->
+      <div class="tab" id="tab-cap" hidden>
+        <div class="panel">
+          <h3>Czy ten pendrive (karta, dysk zewnętrzny) ma tyle pamięci, ile obiecuje?</h3>
+          <p class="note">Program zapisuje dane testowe w wolnym miejscu nośnika i sprawdza, czy po odczycie są identyczne. Nie rusza Twoich plików; pliki testowe są na końcu usuwane. Wykrywa też zawijanie adresów, czyli typową podróbkę, i podaje prawdziwy rozmiar.</p>
+          <div class="form">
+            <label>Nośnik: <select id="capVol" class="volSel"></select></label>
+            <button class="pickDir" data-for="capVol">Wybierz folder…</button>
+            <span id="capVolInfo" class="note"></span>
+          </div>
+          <div class="form">
+            <label class="radio"><input type="radio" name="capMode" value="quick" checked> Szybki (próbkowanie, kilka minut)</label>
+            <label class="radio"><input type="radio" name="capMode" value="full"> Pełny (każdy sektor, dokładny, może trwać godziny)</label>
+          </div>
+          <div class="form">
+            <label class="chk"><input type="checkbox" id="capStab" checked> Dodaj test stabilności (3 przejścia różnymi wzorami)</label>
+            <label>Pojemność z opakowania: <input type="text" id="capDecl" size="6" placeholder="np. 128"> GB</label>
+          </div>
+          <div class="form"><button id="capStart" class="dark">Rozpocznij test pojemności</button></div>
+        </div>
+        <div class="panel" id="capLive" hidden>
+          <h3>Prędkość w trakcie testu <small>(MB/s)</small></h3>
+          <canvas id="capChart" width="1000" height="170"></canvas>
+        </div>
+        <div id="capResult"></div>
+      </div>
+
+      <!-- Prędkość -->
+      <div class="tab" id="tab-bench" hidden>
+        <div class="panel">
+          <h3>Pomiar prędkości odczytu i zapisu</h3>
+          <p class="note">Sekwencyjny 1 MiB i 128 KiB, losowy 4K (głębokość kolejki 1 i 32) oraz pliki różnej wielkości, od 4 KiB do 256 MiB. Zapis jest synchronizowany z dyskiem. Pamięć podręczna systemu może nieco zawyżać odczyty przy małym pliku testowym.</p>
+          <div class="form">
+            <label>Dysk/folder: <select id="benchVol" class="volSel"></select></label>
+            <button class="pickDir" data-for="benchVol">Wybierz folder…</button>
+            <span id="benchVolInfo" class="note"></span>
+          </div>
+          <div class="form">
+            <label>Rozmiar testu:
+              <select id="benchProfile">
+                <option value="quick">Szybki (256 MiB)</option>
+                <option value="normal" selected>Normalny (1 GiB)</option>
+                <option value="long">Dokładny (4 GiB)</option>
+              </select>
+            </label>
+            <button id="benchStart" class="dark">Uruchom pomiar</button>
+          </div>
+        </div>
+        <div id="benchResult"></div>
+      </div>
+
+      <!-- Bufor SLC -->
+      <div class="tab" id="tab-slc" hidden>
+        <div class="panel">
+          <h3>Test wypełnienia: bufor SLC i prędkość po jego wyczerpaniu</h3>
+          <p class="note">Program zapisuje ciągły strumień danych i rysuje prędkość w funkcji ilości zapisanych danych. Widać, ile gigabajtów dysk przyjmuje „na pełnej prędkości” i jak zwalnia potem. Test zapisuje dużo danych (pliki są usuwane), co zużywa znikomą część żywotności SSD.</p>
+          <div class="form">
+            <label>Dysk/folder: <select id="slcVol" class="volSel"></select></label>
+            <button class="pickDir" data-for="slcVol">Wybierz folder…</button>
+            <span id="slcVolInfo" class="note"></span>
+          </div>
+          <div class="form">
+            <label>Ilość danych:
+              <select id="slcGiB">
+                <option value="10">10 GiB</option><option value="25">25 GiB</option><option value="50" selected>50 GiB</option>
+                <option value="100">100 GiB</option><option value="250">250 GiB</option><option value="0">Maksymalnie (92% wolnego miejsca)</option>
+              </select>
+            </label>
+            <button id="slcStart" class="dark">Rozpocznij test</button>
+          </div>
+        </div>
+        <div class="panel" id="slcPanel" hidden>
+          <h3>Prędkość zapisu <small>(MB/s w funkcji zapisanych GiB)</small></h3>
+          <canvas id="slcChart" width="1000" height="220"></canvas>
+          <p id="slcText" class="verdict-line"></p>
+        </div>
+      </div>
+
+      <!-- Skan powierzchni -->
+      <div class="tab" id="tab-surface" hidden>
+        <div class="panel">
+          <h3>Skan powierzchni (tylko odczyt)</h3>
+          <p class="note">Czyta cały dysk blok po bloku i mierzy czas każdego odczytu, jak HDD Tune. Wolne i nieczytelne bloki zdradzają uszkodzone sektory. Nic nie zapisuje, więc jest bezpieczny dla danych. Wymaga uruchomienia jako administrator.</p>
+          <div class="form">
+            <span>Dysk: <b id="surfDrive">—</b></span>
+            <label>Blok:
+              <select id="surfBlock"><option value="262144">256 KiB</option><option value="1048576" selected>1 MiB</option><option value="4194304">4 MiB</option></select>
+            </label>
+            <label>Zakres:
+              <select id="surfStride">
+                <option value="1" selected>Pełny skan</option><option value="10">Próbkowany (co 10. blok)</option><option value="50">Szybki (co 50. blok)</option>
+              </select>
+            </label>
+            <button id="surfStart" class="dark">Rozpocznij skan</button>
+          </div>
+        </div>
+        <div class="panel" id="surfPanel" hidden>
+          <h3>Mapa powierzchni <small>(od początku do końca dysku)</small></h3>
+          <canvas id="surfMap" width="1000" height="120"></canvas>
+          <div class="legend" id="surfLegend"></div>
+          <h3>Prędkość odczytu <small>(MB/s)</small></h3>
+          <canvas id="surfChart" width="1000" height="170"></canvas>
+          <div id="surfResult"></div>
+        </div>
+      </div>
+
+      <!-- Raport -->
+      <div class="tab" id="tab-report" hidden>
+        <div class="panel">
+          <h3>Raport z tej sesji</h3>
+          <div id="repSummary" class="note">Nie wykonano jeszcze żadnych testów.</div>
+          <div class="form">
+            <button id="repHtml" class="dark">Zapisz raport HTML (do druku / PDF)</button>
+            <button id="repJson">Zapisz JSON</button>
+            <button id="repCsv">Zapisz CSV z pomiaru prędkości</button>
+          </div>
+          <p id="repMsg" class="note"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

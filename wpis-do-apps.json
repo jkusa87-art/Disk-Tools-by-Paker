@@ -1,0 +1,17 @@
+{
+  "id": "disk-tools",
+  "name": "Disk Tools by Paker",
+  "tagline": { "pl": "sprawdzi każdy dysk", "en": "checks every drive" },
+  "description": {
+    "pl": "SMART, prędkość i pliki różnej wielkości, bufor SLC, skan powierzchni oraz test prawdziwej pojemności pendrive'ów i kart (wykrywa podróbki).",
+    "en": "SMART, speed and file-size tests, SLC cache, surface scan and a real-capacity test for USB sticks and cards (detects fakes)."
+  },
+  "repo": "jkusa87-art/Disk-Tools-by-Paker",
+  "asset": "DiskTools-Setup-{version}.exe",
+  "silentArgs": "/S",
+  "uninstallKey": "PakerDiskTools",
+  "exe": "Disk Tools by Paker.exe",
+  "icon": "https://jkusa87-art.github.io/img/disk-tools.png",
+  "page": "https://jkusa87-art.github.io/",
+  "category": "narzedzia"
+}
