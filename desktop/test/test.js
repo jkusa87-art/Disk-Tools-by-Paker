@@ -322,6 +322,18 @@ async function t(name, fn) {
     assert.deepStrictEqual(fs.readdirSync(dir), []);
     assert.ok(report.benchCsv({ seq1m: s, rnd4kQ1: r, files: rows }).includes('RND4K Q1'));
   });
+  await t('DiskSpd: odczyt wyników XML', () => {
+    const diskspd = require('../lib/diskspd');
+    const r = diskspd.parseXml('<Results><TimeSpan><TestTimeSeconds>2.00</TestTimeSeconds><Latency><AverageReadMilliseconds>0.050</AverageReadMilliseconds></Latency>'
+      + '<Thread><Target><ReadBytes>4000000000</ReadBytes><ReadCount>4000</ReadCount><WriteBytes>0</WriteBytes><WriteCount>0</WriteCount></Target></Thread></TimeSpan></Results>');
+    assert.strictEqual(r.readMBps, 2000); assert.strictEqual(r.readIops, 2000); assert.strictEqual(r.readLatencyUs, 50); assert.strictEqual(r.writeMBps, 0);
+    assert.ok(diskspd.args('f', { block: '4K', depth: 32, random: true }, false, 5).includes('-Sh'));
+  });
+  await t('statystyki urządzenia ATA: zapisane dane', () => {
+    const r = smart.parseSmartctl({ logical_block_size: 512, rotation_rate: 0, ata_smart_attributes: { table: [] },
+      ata_device_statistics: { pages: [{ table: [{ name: 'Logical Sectors Written', value: 2000, flags: { valid: true } }] }] } });
+    assert.strictEqual(r.smart.dataWrittenBytes, 1024000);
+  });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
   });

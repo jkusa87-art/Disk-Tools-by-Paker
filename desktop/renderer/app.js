@@ -64,7 +64,6 @@
     const b = $('#banner'); const parts = [];
     if (state.platform === 'win32' && !state.admin) parts.push('<div class="banner-row">Program działa bez uprawnień administratora. Do pełnych danych SMART i skanu powierzchni uruchom go jako administrator. <button data-act="admin">Uruchom jako administrator</button></div>');
     else if (state.platform === 'linux' && !state.admin) parts.push('<div class="banner-row">Bez uprawnień roota nie odczytamy SMART ani nie przeskanujemy powierzchni. Uruchom program przez sudo.</div>');
-    if (!state.smartctl) parts.push('<div class="banner-row">Dla pełnych danych SMART (dyski USB, NVMe, producent kontrolera) zainstaluj darmowe smartmontools: program użyje go automatycznie. <button data-act="smartmontools">Pobierz smartmontools</button></div>');
     b.className = 'banner'; b.innerHTML = parts.join('');
     b.hidden = !parts.length;
   }
@@ -122,7 +121,38 @@
     }
   }
 
-  function metric(k, v, unit) { return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
+  function metric(k, v, unit) { if (v == null || v === '') return ''; return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
+
+  // Dziennik stanu NVMe – odpowiednik tabeli atrybutów dysków SATA.
+  const NVME_ROWS = [
+    ['criticalWarning', 'Krytyczne ostrzeżenia', (v) => (v ? '0x' + v.toString(16) : 'brak')],
+    ['temperatureC', 'Temperatura', (v) => v + ' °C'],
+    ['availableSpare', 'Dostępny zapas komórek', (v) => v + ' %'],
+    ['spareThreshold', 'Próg alarmowy zapasu', (v) => v + ' %'],
+    ['percentUsed', 'Zużyta żywotność', (v) => v + ' %'],
+    ['dataUnitsRead', 'Odczytane dane', (v) => fb(v * 512000)],
+    ['dataUnitsWritten', 'Zapisane dane', (v) => fb(v * 512000)],
+    ['hostReads', 'Polecenia odczytu'], ['hostWrites', 'Polecenia zapisu'],
+    ['powerCycles', 'Liczba włączeń'], ['powerOnHours', 'Godziny pracy'],
+    ['unsafeShutdowns', 'Nagłe wyłączenia'], ['mediaErrors', 'Błędy nośnika i integralności danych'],
+    ['errorLogEntries', 'Wpisy w dzienniku błędów']
+  ];
+  function nvmeTable(n) {
+    if (!n) return '';
+    const rows = NVME_ROWS.filter(([k]) => n[k] != null).map(([k, name, f]) => `<tr><td>${name}</td><td class="num">${esc(f ? f(n[k]) : n[k].toLocaleString('pl-PL'))}</td></tr>`).join('');
+    return `<div class="panel tbl"><h3>Dziennik stanu NVMe</h3><table>${rows}</table></div>`;
+  }
+
+  function summaryText(d) {
+    const s = d.smart || {}, info = d.smartInfo || { findings: [] };
+    const lines = [`${d.model} · ${d.busType} · ${fsi(d.sizeBytes)}`, `Nr seryjny: ${d.serial || '—'} · firmware: ${d.firmware || '—'}`];
+    if (info.score != null) lines.push(`Ocena: ${info.score}/100`);
+    for (const x of info.findings) lines.push(`• ${x.title}`);
+    if (s.temperatureC != null) lines.push(`Temperatura: ${s.temperatureC} °C`);
+    if (s.powerOnHours != null) lines.push(`Godziny pracy: ${fhours(s.powerOnHours)}`);
+    if (s.dataWrittenBytes != null) lines.push(`Zapisano łącznie: ${fb(s.dataWrittenBytes)}`);
+    return lines.join('\n');
+  }
 
   function renderInfo(r) {
     const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
@@ -149,7 +179,7 @@
           <div class="sb">${esc(d.busType)} · ${esc(d.mediaType)} · ${fsi(d.sizeBytes)} (${fb(d.sizeBytes)}) · nr seryjny ${esc(d.serial || '—')} · firmware ${esc(d.firmware || '—')}</div>
           <div class="sb">${d.smartctl ? 'Źródło SMART: smartctl' : (s.source === 'wmi' ? 'Źródło SMART: Windows (WMI)' : (s.source === 'storage' ? 'Źródło: liczniki Windows Storage' : ''))}</div>
         </div>
-        <button id="btnSmart">Odśwież SMART</button>
+        <button id="btnCopy" title="Skopiuj krótkie podsumowanie, np. dla klienta">Kopiuj</button><button id="btnSmart">Odśwież SMART</button>
       </div>
       ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
       <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}</ul></div>
@@ -158,17 +188,18 @@
         ${metric('Godziny pracy', s.powerOnHours != null ? fhours(s.powerOnHours) : null)}
         ${metric('Liczba włączeń', s.powerCycles)}
         ${metric(n.percentUsed != null || s.percentUsed != null ? 'Zużycie SSD' : 'Pozostała żywotność', n.percentUsed != null ? n.percentUsed : s.percentUsed != null ? s.percentUsed : s.lifeLeftPct, '%')}
+        ${metric('Zapas komórek', n.availableSpare, '%')}
         ${metric('Zapisano łącznie', s.dataWrittenBytes != null ? fb(s.dataWrittenBytes) : null)}
         ${metric('Odczytano łącznie', s.dataReadBytes != null ? fb(s.dataReadBytes) : null)}
         ${metric('Przeniesione sektory', s.reallocated)}
         ${metric('Sektory oczekujące', s.pending)}
         ${metric('Błędy CRC interfejsu', s.crcErrors)}
         ${metric('Nagłe wyłączenia', n.unsafeShutdowns)}
-        ${metric('Błędy nośnika (NVMe)', n.mediaErrors)}
-        ${metric('Prędkość obrotowa', d.rotationRpm ? d.rotationRpm + ' obr/min' : (d.mediaType === 'SSD' ? 'SSD (brak)' : null))}
+        ${metric('Błędy nośnika', n.mediaErrors)}
+        ${metric('Prędkość obrotowa', d.rotationRpm ? d.rotationRpm + ' obr/min' : null)}
         ${metric('Łącze', d.extra && (d.extra.linkSpeed || d.extra.sataVersion))}
-        ${metric('Firmware', d.firmware)}
       </div>
+      ${nvmeTable(s.nvme)}
       <div class="panel"><h3>Kto to naprawdę zrobił?</h3>
         <div class="kv">${idRows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
         ${notes.length ? `<ul class="findings">${notes.join('')}</ul>` : ''}
@@ -179,6 +210,7 @@
       <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;
     applyDyn($('#infoBody'));
     $('#btnSmart').onclick = loadSmart;
+    $('#btnCopy').onclick = async () => { await navigator.clipboard.writeText(summaryText(d)); $('#btnCopy').textContent = 'Skopiowano'; };
   }
 
   // ───────── wybór woluminu ─────────
@@ -318,9 +350,9 @@
     const two = (t, rd, wr, d = 1, extra) => `<div class="card two"><div class="k">${t}</div><div class="v"><div>${fn(rd, d)}<small>odczyt MB/s</small></div><div>${fn(wr, d)}<small>zapis MB/s</small></div></div>${extra ? `<div class="note center">${extra}</div>` : ''}</div>`;
     const maxMB = b.files ? Math.max(...b.files.map((x) => Math.max(x.readMBps, x.writeMBps))) : 1;
     const nm = (s) => (s >= 1048576 ? s / 1048576 + ' MiB' : s >= 1024 ? s / 1024 + ' KiB' : s + ' B');
-    $('#benchResult').innerHTML = `<div class="grid">
+    $('#benchResult').innerHTML = `<p class="note">Metoda: ${esc(b.engine)}</p><div class="grid">
       ${two('SEQ 1 MiB · Q8', b.seq1m.readMBps, b.seq1m.writeMBps)}
-      ${two('SEQ 128 KiB · Q32', b.seq128k.readMBps, b.seq128k.writeMBps)}
+      ${two('SEQ 1 MiB · Q1', b.seq1mQ1.readMBps, b.seq1mQ1.writeMBps)}
       ${two('RND 4K · Q32', b.rnd4kQ32.readMBps, b.rnd4kQ32.writeMBps, 2, `${Math.round(b.rnd4kQ32.readIops).toLocaleString('pl-PL')} / ${Math.round(b.rnd4kQ32.writeIops).toLocaleString('pl-PL')} IOPS`)}
       ${two('RND 4K · Q1', b.rnd4kQ1.readMBps, b.rnd4kQ1.writeMBps, 2, `${Math.round(b.rnd4kQ1.readIops).toLocaleString('pl-PL')} / ${Math.round(b.rnd4kQ1.writeIops).toLocaleString('pl-PL')} IOPS · opóźnienie ${fn(b.rnd4kQ1.readLatencyUs, 0)} µs`)}
     </div>
@@ -434,7 +466,6 @@
     $('#banner').addEventListener('click', async (e) => {
       const a = e.target.dataset.act;
       if (a === 'admin') { const r = await window.paker.relaunchAdmin(); if (!r.ok) alert(r.message); }
-      if (a === 'smartmontools') window.paker.openSmartmontools();
     });
     $('#btnRefresh').onclick = () => refreshDrives(true);
     $('#btnSite').onclick = () => window.paker.openSite();

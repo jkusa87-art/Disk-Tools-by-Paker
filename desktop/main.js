@@ -163,7 +163,6 @@ ipcMain.handle('report:save', async (_e, { format, data }) => {
 ipcMain.handle('settings:get', () => store.loadSettings());
 ipcMain.handle('settings:set', (_e, s) => store.saveSettings(s));
 ipcMain.handle('site:open', () => shell.openExternal(SITE));
-ipcMain.handle('smartmontools:open', () => shell.openExternal('https://www.smartmontools.org/wiki/Download'));
 
 ipcMain.handle('admin:relaunch', () => {
   if (process.platform !== 'win32') return { ok: false, message: 'Uruchom program poleceniem sudo (np. sudo ./DiskTools-Linux.AppImage --no-sandbox).' };

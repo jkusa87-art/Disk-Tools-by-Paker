@@ -95,7 +95,7 @@ FunctionEnd
 !define MUI_FINISHPAGE_TEXT "$(T_FINISH_TEXT)"
 !define MUI_FINISHPAGE_RUN ""
 !define MUI_FINISHPAGE_RUN_TEXT "$(T_RUN)"
-!define MUI_FINISHPAGE_RUN_FUNCTION RunAsUser
+!define MUI_FINISHPAGE_RUN_FUNCTION RunApp
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishImgShow
 !insertmacro MUI_PAGE_FINISH
 
@@ -113,8 +113,8 @@ LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do sprawdzania dysków
 LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free drive checker from the Paker family – no ads, no account and no tracking.$\r$\n$\r$\nSMART, speed, SLC cache, surface scan and a test whether a USB stick or card really has the capacity it claims.$\r$\n$\r$\nClick Next to continue."
 LangString T_FINISH ${LANG_POLISH} "Gotowe"
 LangString T_FINISH ${LANG_ENGLISH} "Done"
-LangString T_FINISH_TEXT ${LANG_POLISH} "Disk Tools by Paker jest zainstalowany.$\r$\n$\r$\nProgram niczego nie wysyła z Twojego komputera. Pełne dane SMART i skan powierzchni wymagają uruchomienia jako administrator."
-LangString T_FINISH_TEXT ${LANG_ENGLISH} "Disk Tools by Paker is installed.$\r$\n$\r$\nThe program sends nothing from your computer. Full SMART data and surface scan need to run as administrator."
+LangString T_FINISH_TEXT ${LANG_POLISH} "Disk Tools by Paker jest zainstalowany.$\r$\n$\r$\nProgram niczego nie wysyła z Twojego komputera. Przy uruchomieniu Windows zapyta o zgodę administratora – bez niej nie da się odczytać SMART."
+LangString T_FINISH_TEXT ${LANG_ENGLISH} "Disk Tools by Paker is installed.$\r$\n$\r$\nThe program sends nothing from your computer. Windows asks for administrator consent at start – it is needed to read SMART."
 LangString T_RUN ${LANG_POLISH} "Uruchom Disk Tools by Paker"
 LangString T_RUN ${LANG_ENGLISH} "Run Disk Tools by Paker"
 LangString M_X64 ${LANG_POLISH} "Ten program wymaga 64-bitowego Windows 10 lub 11."
@@ -122,9 +122,9 @@ LangString M_X64 ${LANG_ENGLISH} "This program requires 64-bit Windows 10 or 11.
 LangString M_SHORTCUT ${LANG_POLISH} "Sprawdzi każdy dysk"
 LangString M_SHORTCUT ${LANG_ENGLISH} "Checks every drive"
 
-; Uruchomienie programu na koncie użytkownika (bez uprawnień administratora) – przez Eksploratora.
-Function RunAsUser
-  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+; Program wymaga administratora, a instalator już go ma – uruchamiamy bez drugiego pytania o zgodę.
+Function RunApp
+  Exec '"$INSTDIR\${EXE}"'
 FunctionEnd
 
 Var FinImg
@@ -171,13 +171,13 @@ Section "Program" SecMain
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
-; po cichej aktualizacji z programu (/S /RUN) – uruchom nową wersję na koncie użytkownika
+; po cichej aktualizacji z programu (/S /RUN) – uruchom nową wersję
 Function .onInstSuccess
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/RUN" $R1
   ${IfNot} ${Errors}
-    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+    Exec '"$INSTDIR\${EXE}"'
   ${EndIf}
 FunctionEnd
 

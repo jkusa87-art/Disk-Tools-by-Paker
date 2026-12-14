@@ -64,7 +64,8 @@ function benchSection(b) {
   const r = (k, v) => row(k, v);
   return `<h2>Prędkość</h2><table>
     ${r('Sekwencyjny 1 MiB Q8 – odczyt / zapis', `${num(b.seq1m && b.seq1m.readMBps)} / ${num(b.seq1m && b.seq1m.writeMBps)} MB/s`)}
-    ${r('Sekwencyjny 128 KiB Q32 – odczyt / zapis', `${num(b.seq128k && b.seq128k.readMBps)} / ${num(b.seq128k && b.seq128k.writeMBps)} MB/s`)}
+    ${r('Sekwencyjny 1 MiB Q1 – odczyt / zapis', `${num(b.seq1mQ1 && b.seq1mQ1.readMBps)} / ${num(b.seq1mQ1 && b.seq1mQ1.writeMBps)} MB/s`)}
+    ${r('Metoda pomiaru', b.engine)}
     ${r('Losowy 4K Q32 – odczyt / zapis', `${num(b.rnd4kQ32 && b.rnd4kQ32.readMBps, 2)} / ${num(b.rnd4kQ32 && b.rnd4kQ32.writeMBps, 2)} MB/s (${Math.round(b.rnd4kQ32 ? b.rnd4kQ32.readIops : 0)} / ${Math.round(b.rnd4kQ32 ? b.rnd4kQ32.writeIops : 0)} IOPS)`)}
     ${r('Losowy 4K Q1 – odczyt / zapis', `${num(b.rnd4kQ1 && b.rnd4kQ1.readMBps, 2)} / ${num(b.rnd4kQ1 && b.rnd4kQ1.writeMBps, 2)} MB/s (${Math.round(b.rnd4kQ1 ? b.rnd4kQ1.readIops : 0)} / ${Math.round(b.rnd4kQ1 ? b.rnd4kQ1.writeIops : 0)} IOPS)`)}
     </table>` + (b.files ? `<table class="grid"><tr><th>Rozmiar pliku</th><th>Pliki/s zapis</th><th>Pliki/s odczyt</th><th>Zapis MB/s</th><th>Odczyt MB/s</th></tr>
@@ -101,7 +102,7 @@ ${driveSection(data.drive)}${smartSection(data.drive)}${capacitySection(data.cap
 function benchCsv(b) {
   const lines = ['test;odczyt MB/s;zapis MB/s;odczyt IOPS;zapis IOPS'];
   const c = (x) => (x == null ? '' : String(Math.round(x * 100) / 100).replace('.', ','));
-  for (const [n, k] of [['SEQ1M Q8', 'seq1m'], ['SEQ128K Q32', 'seq128k'], ['RND4K Q32', 'rnd4kQ32'], ['RND4K Q1', 'rnd4kQ1']]) {
+  for (const [n, k] of [['SEQ1M Q8', 'seq1m'], ['SEQ1M Q1', 'seq1mQ1'], ['RND4K Q32', 'rnd4kQ32'], ['RND4K Q1', 'rnd4kQ1']]) {
     const x = b && b[k]; if (x) lines.push([n, c(x.readMBps), c(x.writeMBps), c(x.readIops), c(x.writeIops)].join(';'));
   }
   for (const x of (b && b.files) || []) lines.push([`PLIK ${x.size} B`, c(x.readMBps), c(x.writeMBps), c(x.readFilesPerSec), c(x.writeFilesPerSec)].join(';'));
