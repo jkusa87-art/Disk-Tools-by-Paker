@@ -5,6 +5,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const smartLib = require('./smart');
+const { toolPath } = require('./tools');
 const ids = require('./usbids');
 
 const run = (cmd, args, opts = {}) => new Promise((resolve) => {
@@ -198,7 +199,7 @@ async function listLinux() {
 let smartctlPath;
 async function findSmartctl(extra) {
   if (smartctlPath !== undefined) return smartctlPath;
-  const cands = [process.env.PAKER_SMARTCTL, extra,
+  const cands = [process.env.PAKER_SMARTCTL, extra, toolPath('smartctl'),
     'smartctl', 'C:\\Program Files\\smartmontools\\bin\\smartctl.exe', 'C:\\Program Files (x86)\\smartmontools\\bin\\smartctl.exe',
     '/usr/sbin/smartctl', '/usr/bin/smartctl'].filter(Boolean);
   for (const c of cands) {
@@ -212,16 +213,20 @@ async function findSmartctl(extra) {
 const norm = (s) => trim(s).replace(/\s+/g, '').toLowerCase();
 
 async function smartctlFor(drive, sc) {
-  const dev = drive.devicePath.startsWith('\\\\') ? (drive.index < 26 ? `/dev/sd${String.fromCharCode(97 + drive.index)}` : drive.devicePath) : drive.devicePath;
+  // smartctl w Windows zna dyski jako /dev/pdN (N = numer PhysicalDrive)
+  const dev = drive.devicePath.startsWith('\\') ? `/dev/pd${drive.index}` : drive.devicePath;
   const tryRun = async (extra) => {
-    const { stdout } = await run(sc.path, ['-a', '-j', ...extra, dev], { timeout: 30000 });
+    const { stdout } = await run(sc.path, ['-a', '-l', 'devstat', '-j', ...extra, dev], { timeout: 30000 });
     try { return JSON.parse(stdout); } catch { return null; }
   };
   let j = await tryRun([]);
   const noData = (x) => !x || (!x.ata_smart_attributes && !x.nvme_smart_health_information_log && !(x.smart_status));
   if (noData(j) && drive.busType === 'USB') j = (await tryRun(['-d', 'sat'])) || j;
   if (noData(j) && drive.busType === 'USB') j = (await tryRun(['-d', 'sat,auto'])) || j;
-  if (noData(j) && drive.busType === 'USB') j = (await tryRun(['-d', 'sntjmicron'])) || j;
+  // obudowy USB z dyskiem NVMe: trzy popularne mostki
+  for (const t of ['sntjmicron', 'sntasmedia', 'sntrealtek']) {
+    if (noData(j) && drive.busType === 'USB') j = (await tryRun(['-d', t])) || j;
+  }
   if (noData(j)) return null;
   const sj = j.serial_number && drive.serial && norm(j.serial_number) !== norm(drive.serial) && drive.serial.length > 4 ? 'mismatch' : 'ok';
   const r = smartLib.parseSmartctl(j);

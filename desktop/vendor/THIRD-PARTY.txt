@@ -1,0 +1,10 @@
+Programy dołączone do Disk Tools by Paker (uruchamiane jako osobne procesy)
+
+smartmontools 7.5 (Windows) / 7.4 z Ubuntu (Linux) – smartctl
+  Licencja: GNU GPL v2 lub nowsza. https://www.smartmontools.org/
+  Kod źródłowy: https://github.com/smartmontools/smartmontools (tagi RELEASE_7_5 i RELEASE_7_4)
+  oraz archiwum źródeł dołączone do wydania programu.
+
+DiskSpd 2.2 (tylko Windows)
+  Licencja: MIT, Copyright (c) Microsoft Corporation. https://github.com/microsoft/diskspd
+  Treść licencji: DiskSpd-LICENSE.txt obok programu.

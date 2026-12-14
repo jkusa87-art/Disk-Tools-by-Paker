@@ -8,6 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 const { alignedBuffer } = require('./pattern');
+const diskspd = require('./diskspd');
+const { toolPath } = require('./tools');
 
 const now = () => Number(process.hrtime.bigint()) / 1e9;
 const MiB = 1024 * 1024;
@@ -168,23 +170,49 @@ async function runBenchmark(dir, opts = {}, onProgress = () => {}, ctl = { cance
   const prof = { quick: [256 * MiB, 3], normal: [1024 * MiB, 5], long: [4096 * MiB, 8] }[opts.profile || 'normal'];
   const [size, sec] = prof;
   const res = { dir, size, profile: opts.profile || 'normal', startedAt: new Date().toISOString(), notes: [] };
+  const exe = opts.diskspd !== undefined ? opts.diskspd : (process.platform === 'win32' ? toolPath('diskspd') : null);
   const steps = [
     ['SEQ1M Q8T1', () => seqTest(dir, { size, block: MiB, depth: 8, label: 'SEQ1M Q8' }, ctl, onProgress), 'seq1m'],
-    ['SEQ128K Q32T1', () => seqTest(dir, { size, block: 128 * 1024, depth: 32, label: 'SEQ128K Q32' }, ctl, onProgress), 'seq128k'],
+    ['SEQ1M Q1T1', () => seqTest(dir, { size, block: MiB, depth: 1, label: 'SEQ1M Q1' }, ctl, onProgress), 'seq1mQ1'],
     ['RND4K Q32T1', () => randTest(dir, { fileSize: size, io: 4096, depth: 32, seconds: sec, label: 'RND4K Q32' }, ctl, onProgress), 'rnd4kQ32'],
     ['RND4K Q1T1', () => randTest(dir, { fileSize: size, io: 4096, depth: 1, seconds: sec, label: 'RND4K Q1' }, ctl, onProgress), 'rnd4kQ1']
   ];
-  for (let i = 0; i < steps.length; i++) {
-    if (ctl.cancelled) return { cancelled: true };
-    onProgress({ test: steps[i][0], phase: 'start', step: i, steps: steps.length + 1 });
-    try { res[steps[i][2]] = await steps[i][1](); } catch (e) { if (e.message === 'cancelled') return { cancelled: true }; throw e; }
+  let measured = false;
+  if (exe) {
+    const file = path.join(dir, 'PAKER_BENCH_DSPD.tmp');
+    let fh;
+    try {
+      onProgress({ test: 'Plik testowy', phase: 'start', step: 0, steps: 5 });
+      fh = await fs.promises.open(file, 'w');
+      await writeFileSeq(fh, size, 4 * MiB, 4, ctl);
+      await fh.sync(); await fh.close(); fh = null;
+      Object.assign(res, await diskspd.runTests(exe, file, sec, ctl, onProgress));
+      res.engine = 'DiskSpd (bez pamięci podręcznej)';
+      measured = true;
+    } catch (e) {
+      if (e.message === 'cancelled') return { cancelled: true };
+      if (e.code === 'ENOSPC') throw e;
+      res.notes.push(`${e.message} Użyto pomiaru wbudowanego.`);
+    } finally {
+      if (fh) await fh.close().catch(() => {});
+      await fs.promises.unlink(file).catch(() => {});
+    }
+  }
+  if (!measured) {
+    res.engine = 'pomiar wbudowany';
+    res.notes.push('Odczyty mogą być zawyżone przez pamięć podręczną systemu.');
+    for (let i = 0; i < steps.length; i++) {
+      if (ctl.cancelled) return { cancelled: true };
+      onProgress({ test: steps[i][0], phase: 'start', step: i, steps: steps.length + 1 });
+      try { res[steps[i][2]] = await steps[i][1](); } catch (e) { if (e.message === 'cancelled') return { cancelled: true }; throw e; }
+    }
   }
   if (opts.files !== false) {
     onProgress({ test: 'PLIKI', phase: 'start', step: steps.length, steps: steps.length + 1 });
     try { res.files = await fileSizeMatrix(dir, { budget: opts.profile === 'quick' ? 32 * MiB : 128 * MiB }, ctl, onProgress); }
     catch (e) { if (e.message === 'cancelled') return { cancelled: true }; throw e; }
   }
-  if (size < 512 * MiB) res.notes.push('Mały plik testowy: odczyty mogą być zawyżone przez pamięć podręczną systemu. Do rzetelnego pomiaru użyj 1 GiB lub więcej.');
+  if (res.files) res.notes.push('Test plików różnej wielkości mierzy kopiowanie przez system plików, więc odczyt może pochodzić z pamięci RAM.');
   res.finishedAt = new Date().toISOString();
   return res;
 }

@@ -17,7 +17,6 @@ contextBridge.exposeInMainWorld('paker', {
   getSettings: inv('settings:get'),
   setSettings: inv('settings:set'),
   openSite: inv('site:open'),
-  openSmartmontools: inv('smartmontools:open'),
   relaunchAdmin: inv('admin:relaunch'),
   onProgress: (cb) => ipcRenderer.on('job:progress', (_e, p) => cb(p)),
   onState: (cb) => ipcRenderer.on('job:state', (_e, p) => cb(p))

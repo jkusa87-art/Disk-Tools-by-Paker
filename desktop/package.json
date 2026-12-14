@@ -1,7 +1,7 @@
 {
   "name": "disk-tools-by-paker",
   "productName": "Disk Tools by Paker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Disk Tools by Paker – sprawdzi każdy dysk",
   "author": "jkusa87-art",
   "license": "GPL-3.0",
@@ -30,13 +30,35 @@
     "win": {
       "target": "dir",
       "icon": "build/icon.ico",
-      "requestedExecutionLevel": "asInvoker"
+      "requestedExecutionLevel": "requireAdministrator",
+      "extraResources": [
+        {
+          "from": "vendor/win",
+          "to": "tools"
+        },
+        {
+          "from": "vendor/THIRD-PARTY.txt",
+          "to": "tools/THIRD-PARTY.txt"
+        }
+      ]
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "icon": "build/icon.png",
       "category": "System",
-      "artifactName": "DiskTools-Linux.${ext}"
+      "artifactName": "DiskTools-Linux.${ext}",
+      "extraResources": [
+        {
+          "from": "vendor/linux",
+          "to": "tools"
+        },
+        {
+          "from": "vendor/THIRD-PARTY.txt",
+          "to": "tools/THIRD-PARTY.txt"
+        }
+      ]
     }
   }
 }
