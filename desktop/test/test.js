@@ -343,6 +343,13 @@ async function t(name, fn) {
     const r = smart.parseSmartctl({ nvme_smart_health_information_log: { temperature: 30, warning_temp_time: 2, temperature_sensors: [31, 40] } });
     assert.strictEqual(r.smart.nvme.raw.warning_temp_time, 2);
   });
+  await t('ocena: ten sam zestaw wierszy dla SATA i NVMe', () => {
+    const titles = (d) => smart.interpret(d).findings.map((f) => f.title.split(':')[0]);
+    const sata = { mediaType: 'SSD', busType: 'USB', smart: { available: true, passed: true, temperatureC: 28, percentUsed: 5, reallocated: 0, pending: 0, attributes: [] } };
+    const nvme = { mediaType: 'SSD', busType: 'NVMe', smart: { available: true, passed: true, temperatureC: 27, nvme: { percentUsed: 1, mediaErrors: 0 } } };
+    assert.deepStrictEqual(titles(sata), titles(nvme));
+    assert.deepStrictEqual(titles(nvme), ['Samoocena SMART', 'Zużycie SSD', 'Temperatura', 'Błędy nośnika']);
+  });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
   });
