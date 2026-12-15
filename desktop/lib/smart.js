@@ -121,8 +121,8 @@ function parseSmartctl(j) {
 function readDeviceStatistics(j, s) {
   const pages = j.ata_device_statistics && j.ata_device_statistics.pages;
   if (!Array.isArray(pages)) return;
-  const all = pages.flatMap((p) => p.table || []);
-  const get = (name) => { const e = all.find((x) => x.name === name); return e && e.value != null && (!e.flags || e.flags.valid !== false) ? Number(e.value) : null; };
+  const all = pages.flatMap((p) => (p && Array.isArray(p.table) ? p.table : []));
+  const get = (name) => { const e = all.find((x) => x && x.name === name); return e && e.value != null && (!e.flags || e.flags.valid !== false) ? Number(e.value) : null; };
   const block = j.logical_block_size || 512;
   const w = get('Logical Sectors Written'), r = get('Logical Sectors Read'), used = get('Percentage Used Endurance Indicator');
   if (w != null) s.dataWrittenBytes = w * block;

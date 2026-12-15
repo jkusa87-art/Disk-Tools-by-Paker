@@ -334,6 +334,11 @@ async function t(name, fn) {
       ata_device_statistics: { pages: [{ table: [{ name: 'Logical Sectors Written', value: 2000, flags: { valid: true } }] }] } });
     assert.strictEqual(r.smart.dataWrittenBytes, 1024000);
   });
+  await t('statystyki ATA z pustymi wpisami (przejściówka USB) nie wywracają odczytu', () => {
+    const r = smart.parseSmartctl({ logical_block_size: 512, rotation_rate: 0, ata_smart_attributes: { table: [] },
+      ata_device_statistics: { pages: [null, {}, { table: null }, { table: [null, { name: 'Logical Sectors Written', value: 10 }] }] } });
+    assert.strictEqual(r.smart.dataWrittenBytes, 5120);
+  });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
   });
