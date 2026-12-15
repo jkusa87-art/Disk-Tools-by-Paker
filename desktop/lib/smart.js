@@ -90,7 +90,7 @@ function parseSmartctl(j) {
       dataUnitsRead: n.data_units_read, dataUnitsWritten: n.data_units_written,
       hostReads: n.host_reads, hostWrites: n.host_writes, powerCycles: n.power_cycles, powerOnHours: n.power_on_hours,
       unsafeShutdowns: n.unsafe_shutdowns, mediaErrors: n.media_errors, errorLogEntries: n.num_err_log_entries,
-      tempSensors: n.temperature_sensors || null
+      tempSensors: n.temperature_sensors || null, raw: n
     };
     if (s.temperatureC == null) s.temperatureC = n.temperature;
     if (s.powerOnHours == null) s.powerOnHours = n.power_on_hours;

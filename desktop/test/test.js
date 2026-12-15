@@ -339,6 +339,10 @@ async function t(name, fn) {
       ata_device_statistics: { pages: [null, {}, { table: null }, { table: [null, { name: 'Logical Sectors Written', value: 10 }] }] } });
     assert.strictEqual(r.smart.dataWrittenBytes, 5120);
   });
+  await t('NVMe: pełny dziennik trafia do wyniku', () => {
+    const r = smart.parseSmartctl({ nvme_smart_health_information_log: { temperature: 30, warning_temp_time: 2, temperature_sensors: [31, 40] } });
+    assert.strictEqual(r.smart.nvme.raw.warning_temp_time, 2);
+  });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
   });
