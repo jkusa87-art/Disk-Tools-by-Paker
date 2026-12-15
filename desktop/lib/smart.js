@@ -193,13 +193,14 @@ function fromStorageCounter(c) {
 
 // ─────────────── ocena stanu ───────────────
 function interpret(d) {
-  const s = d.smart;
+  // Pendrive i karty nie mają SMART; liczniki Windows Storage bywają dla nich wartościami domyślnymi, więc ich nie oceniamy
+  const s = d.busType === 'USB' && d.smart && d.smart.source === 'storage' ? null : d.smart;
   const out = { status: 'unknown', score: null, findings: [], lifeLeftPct: null };
   const add = (level, title, text, key) => out.findings.push({ level, title, text, key });
   if (!s || !s.available) {
     if (d.health && d.health !== 'Healthy') add(d.health === 'Unhealthy' ? 'bad' : 'warn', 'Stan z systemu Windows', `Windows zgłasza stan: ${d.health}.`);
     else add('info', 'Brak danych SMART', d.busType === 'USB'
-      ? 'Ta obudowa USB nie przekazuje danych SMART. To normalne dla pendrive\'ów i wielu tanich obudów; zdrowie sprawdź testem pojemności i stabilności.'
+      ? 'Pendrive, karty i wiele tanich obudów USB nie mają SMART, więc nie da się ocenić ich zdrowia z odczytu. Sprawdź je testem pojemności i stabilności w zakładce „Pendrive i karty”.'
       : 'Dysk albo jego sterownik nie udostępnia danych SMART. Zdarza się to przy kontrolerach RAID (np. Intel RST/VMD w laptopach) i dyskach wirtualnych.');
     out.status = d.health === 'Unhealthy' ? 'bad' : 'unknown';
     return out;
