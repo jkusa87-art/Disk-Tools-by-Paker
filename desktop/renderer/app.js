@@ -152,7 +152,7 @@
     }
   }
 
-  function metric(k, v, unit) { if (v == null || v === '') return ''; return `<div class="card"><div class="k">${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
+  function metric(k, v, unit, lv) { if (v == null || v === '') return ''; return `<div class="card"><div class="k">${lv ? `<i class="dot ${lv}"></i>` : ''}${esc(k)}</div><div class="v${v == null || v === '' ? ' na' : ''}">${v == null || v === '' ? '—' : esc(v)}${unit && v != null ? ` <small>${esc(unit)}</small>` : ''}</div></div>`; }
 
   function summaryText(d) {
     const s = d.smart || {}, info = d.smartInfo || { findings: [] };
@@ -166,37 +166,6 @@
   }
 
 
-  // Pełny dziennik SMART/Health NVMe (odpowiednik tabeli atrybutów z dysków SATA)
-  const NVME_LOG = {
-    critical_warning: ['Krytyczne ostrzeżenia', 'Bitowa flaga alarmów dysku; 0 = brak.'],
-    temperature: ['Temperatura złożona', 'Temperatura kontrolera/nośnika w °C.'],
-    available_spare: ['Zapas komórek', 'Pozostały zapas zapasowych komórek, w %.'],
-    available_spare_threshold: ['Próg alarmowy zapasu', 'Poniżej tej wartości dysk zgłasza ostrzeżenie.'],
-    percentage_used: ['Zużycie SSD', 'Szacunek producenta zużycia żywotności, w %.'],
-    data_units_read: ['Jednostki danych odczytane', 'Jedna jednostka to 512 000 bajtów.'],
-    data_units_written: ['Jednostki danych zapisane', 'Jedna jednostka to 512 000 bajtów.'],
-    host_reads: ['Polecenia odczytu', 'Liczba poleceń odczytu od komputera.'],
-    host_writes: ['Polecenia zapisu', 'Liczba poleceń zapisu od komputera.'],
-    controller_busy_time: ['Czas zajętości kontrolera', 'Łączny czas obsługi poleceń, w minutach.'],
-    power_cycles: ['Liczba włączeń', 'Ile razy dysk był włączany.'],
-    power_on_hours: ['Godziny pracy', 'Łączny czas zasilania.'],
-    unsafe_shutdowns: ['Nagłe wyłączenia', 'Wyłączenia zasilania bez poprawnego zamknięcia.'],
-    media_errors: ['Błędy nośnika', 'Błędy integralności danych; powinno być 0.'],
-    num_err_log_entries: ['Wpisy w dzienniku błędów', 'Liczba zapisanych błędów poleceń.'],
-    warning_temp_time: ['Czas w temperaturze ostrzegawczej', 'Minuty pracy powyżej progu ostrzegawczego.'],
-    critical_comp_time: ['Czas w temperaturze krytycznej', 'Minuty pracy powyżej progu krytycznego.'],
-    temperature_sensors: ['Czujniki temperatury', 'Odczyty dodatkowych czujników, w °C.']
-  };
-  function nvmeLogTable(raw) {
-    if (!raw) return '';
-    const val = (v) => v == null ? '—' : Array.isArray(v) ? v.filter((x) => x != null).join(' / ') + ' °C' : typeof v === 'object' ? (v.n != null ? String(v.n) : (v.value != null ? String(v.value) : JSON.stringify(v))) : typeof v === 'number' ? v.toLocaleString('pl-PL') : String(v);
-    const rows = Object.keys(raw).map((k) => {
-      const m = NVME_LOG[k] || [k.replace(/_/g, ' '), 'Pole dziennika odczytane z dysku.'];
-      return `<tr><td title="${esc(m[1])}">${esc(m[0])}</td><td class="num">${esc(val(raw[k]))}</td></tr>`;
-    }).join('');
-    return `<div class="panel tbl"><h3>Pełny dziennik SMART NVMe <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>Pole</th><th style="text-align:right">Wartość</th></tr>${rows}</table></div>`;
-  }
-
   function renderInfo(r) {
     const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
     const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
@@ -205,6 +174,18 @@
     const notes = []; if (d.usbId) { if (d.usbId.mismatch) notes.push(`<li class="${d.usbId.mismatch.level === 'high' ? 'bad' : 'warn'}">${esc(d.usbId.mismatch.text)}</li>`); (d.usbId.notes || []).forEach((t) => notes.push(`<li class="info">${esc(t)}</li>`)); }
     const warns = (r.warnings || []).map((w) => `<li class="bad">Pogorszenie: ${esc(w.text)}</li>`).join('');
     const attrs = (s.attributes || []);
+    const rankLv = { info: 0, good: 1, warn: 2, bad: 3 };
+    const lvOf = {};
+    info.findings.forEach((f) => { if (f.key && (!lvOf[f.key] || rankLv[f.level] > rankLv[lvOf[f.key]])) lvOf[f.key] = f.level; });
+    const lv = (k) => (lvOf[k] && lvOf[k] !== 'info' ? lvOf[k] : '');
+    const KEYNAME = { smart: 'samoocena SMART', wear: 'zużycie SSD', temp: 'temperatura', errors: 'błędy nośnika' };
+    // Ocena: werdykt bez powtarzania liczb; szczegóły tylko przy ostrzeżeniach
+    const problems = info.findings.filter((f) => f.level === 'warn' || f.level === 'bad' || (f.level === 'info' && !f.key));
+    const okKeys = Object.keys(KEYNAME).filter((k) => lvOf[k] === 'good');
+    const noData = Object.keys(KEYNAME).filter((k) => lvOf[k] === 'info');
+    const verdict = [];
+    if (okKeys.length) verdict.push(`<li class="good"><b>${problems.some((f) => f.level !== 'info') ? 'Pozostałe kontrole w porządku' : 'Wszystkie kontrole w porządku'}</b><small>${okKeys.map((k) => KEYNAME[k]).join(', ')}</small></li>`);
+    if (noData.length) verdict.push(`<li class="info"><b>Dysk nie podaje</b><small>${noData.map((k) => KEYNAME[k]).join(', ')}</small></li>`);
     $('#infoBody').innerHTML = `
       <div class="panel hero">
         <div class="ring" data-ring="${col},${score}"><b>${info.score == null ? '—' : score}</b></div>
@@ -216,21 +197,21 @@
         <button id="btnCopy" title="Skopiuj krótkie podsumowanie, np. dla klienta">Kopiuj</button><button id="btnSmart">Odśwież SMART</button>
       </div>
       ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
-      <div class="panel"><h3>Ocena</h3><ul class="findings">${info.findings.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}${notes.join('')}</ul></div>
+      <div class="panel"><h3>Ocena</h3><ul class="findings">${problems.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}${verdict.join('')}${notes.join('')}</ul></div>
       <div class="grid">
         <h3 class="sect">Dane SMART odczytane z dysku</h3>
-        ${metric('Temperatura', s.temperatureC, '°C')}
+        ${metric('Temperatura', s.temperatureC, '°C', lv('temp'))}
         ${metric('Godziny pracy', s.powerOnHours != null ? fhours(s.powerOnHours) : null)}
         ${metric('Liczba włączeń', s.powerCycles)}
-        ${metric(n.percentUsed != null || s.percentUsed != null ? 'Zużycie SSD' : 'Pozostała żywotność', n.percentUsed != null ? n.percentUsed : s.percentUsed != null ? s.percentUsed : s.lifeLeftPct, '%')}
+        ${metric(n.percentUsed != null || s.percentUsed != null ? 'Zużycie SSD' : 'Pozostała żywotność', n.percentUsed != null ? n.percentUsed : s.percentUsed != null ? s.percentUsed : s.lifeLeftPct, '%', lv('wear'))}
         ${metric('Zapas komórek', n.availableSpare, '%')}
         ${metric('Zapisano łącznie', s.dataWrittenBytes != null ? fb(s.dataWrittenBytes) : null)}
         ${metric('Odczytano łącznie', s.dataReadBytes != null ? fb(s.dataReadBytes) : null)}
-        ${metric('Przeniesione sektory', s.reallocated)}
+        ${metric('Przeniesione sektory', s.reallocated, '', n.mediaErrors == null ? lv('errors') : '')}
         ${metric('Sektory oczekujące', s.pending)}
         ${metric('Błędy CRC interfejsu', s.crcErrors)}
         ${metric('Nagłe wyłączenia', n.unsafeShutdowns)}
-        ${metric('Błędy nośnika', n.mediaErrors)}
+        ${metric('Błędy nośnika', n.mediaErrors, '', lv('errors'))}
         ${metric('Prędkość obrotowa', d.rotationRpm ? d.rotationRpm + ' obr/min' : null)}
         ${metric('Łącze', d.extra && (d.extra.linkSpeed || d.extra.sataVersion))}
         ${metric('Krytyczne ostrzeżenia', n.criticalWarning == null ? null : n.criticalWarning ? '0x' + n.criticalWarning.toString(16) : 'brak')}
@@ -238,8 +219,11 @@
         ${metric('Polecenia odczytu', n.hostReads != null ? n.hostReads.toLocaleString('pl-PL') : null)}
         ${metric('Polecenia zapisu', n.hostWrites != null ? n.hostWrites.toLocaleString('pl-PL') : null)}
         ${metric('Wpisy w dzienniku błędów', n.errorLogEntries)}
+        ${metric('Czas w temperaturze ostrzegawczej', n.raw && n.raw.warning_temp_time, 'min')}
+        ${metric('Czas w temperaturze krytycznej', n.raw && n.raw.critical_comp_time, 'min')}
+        ${metric('Czas zajętości kontrolera', n.raw && n.raw.controller_busy_time && (n.raw.controller_busy_time.n != null ? n.raw.controller_busy_time.n : n.raw.controller_busy_time), 'min')}
+        ${metric('Czujniki temperatury', n.raw && Array.isArray(n.raw.temperature_sensors) ? n.raw.temperature_sensors.filter((x) => x != null).join(' / ') : null, '°C')}
       </div>
-      ${nvmeLogTable(n.raw)}
       ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
         ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
       <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;
