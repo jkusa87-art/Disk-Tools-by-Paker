@@ -165,6 +165,38 @@
     return lines.join('\n');
   }
 
+
+  // Pełny dziennik SMART/Health NVMe (odpowiednik tabeli atrybutów z dysków SATA)
+  const NVME_LOG = {
+    critical_warning: ['Krytyczne ostrzeżenia', 'Bitowa flaga alarmów dysku; 0 = brak.'],
+    temperature: ['Temperatura złożona', 'Temperatura kontrolera/nośnika w °C.'],
+    available_spare: ['Zapas komórek', 'Pozostały zapas zapasowych komórek, w %.'],
+    available_spare_threshold: ['Próg alarmowy zapasu', 'Poniżej tej wartości dysk zgłasza ostrzeżenie.'],
+    percentage_used: ['Zużycie SSD', 'Szacunek producenta zużycia żywotności, w %.'],
+    data_units_read: ['Jednostki danych odczytane', 'Jedna jednostka to 512 000 bajtów.'],
+    data_units_written: ['Jednostki danych zapisane', 'Jedna jednostka to 512 000 bajtów.'],
+    host_reads: ['Polecenia odczytu', 'Liczba poleceń odczytu od komputera.'],
+    host_writes: ['Polecenia zapisu', 'Liczba poleceń zapisu od komputera.'],
+    controller_busy_time: ['Czas zajętości kontrolera', 'Łączny czas obsługi poleceń, w minutach.'],
+    power_cycles: ['Liczba włączeń', 'Ile razy dysk był włączany.'],
+    power_on_hours: ['Godziny pracy', 'Łączny czas zasilania.'],
+    unsafe_shutdowns: ['Nagłe wyłączenia', 'Wyłączenia zasilania bez poprawnego zamknięcia.'],
+    media_errors: ['Błędy nośnika', 'Błędy integralności danych; powinno być 0.'],
+    num_err_log_entries: ['Wpisy w dzienniku błędów', 'Liczba zapisanych błędów poleceń.'],
+    warning_temp_time: ['Czas w temperaturze ostrzegawczej', 'Minuty pracy powyżej progu ostrzegawczego.'],
+    critical_comp_time: ['Czas w temperaturze krytycznej', 'Minuty pracy powyżej progu krytycznego.'],
+    temperature_sensors: ['Czujniki temperatury', 'Odczyty dodatkowych czujników, w °C.']
+  };
+  function nvmeLogTable(raw) {
+    if (!raw) return '';
+    const val = (v) => v == null ? '—' : Array.isArray(v) ? v.filter((x) => x != null).join(' / ') + ' °C' : typeof v === 'object' ? (v.n != null ? String(v.n) : (v.value != null ? String(v.value) : JSON.stringify(v))) : typeof v === 'number' ? v.toLocaleString('pl-PL') : String(v);
+    const rows = Object.keys(raw).map((k) => {
+      const m = NVME_LOG[k] || [k.replace(/_/g, ' '), 'Pole dziennika odczytane z dysku.'];
+      return `<tr><td title="${esc(m[1])}">${esc(m[0])}</td><td class="num">${esc(val(raw[k]))}</td></tr>`;
+    }).join('');
+    return `<div class="panel tbl"><h3>Pełny dziennik SMART NVMe <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>Pole</th><th style="text-align:right">Wartość</th></tr>${rows}</table></div>`;
+  }
+
   function renderInfo(r) {
     const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
     const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
@@ -207,6 +239,7 @@
         ${metric('Polecenia zapisu', n.hostWrites != null ? n.hostWrites.toLocaleString('pl-PL') : null)}
         ${metric('Wpisy w dzienniku błędów', n.errorLogEntries)}
       </div>
+      ${nvmeLogTable(n.raw)}
       ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
         ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
       <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;
