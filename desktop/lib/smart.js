@@ -195,7 +195,7 @@ function fromStorageCounter(c) {
 function interpret(d) {
   const s = d.smart;
   const out = { status: 'unknown', score: null, findings: [], lifeLeftPct: null };
-  const add = (level, title, text) => out.findings.push({ level, title, text });
+  const add = (level, title, text, key) => out.findings.push({ level, title, text, key });
   if (!s || !s.available) {
     if (d.health && d.health !== 'Healthy') add(d.health === 'Unhealthy' ? 'bad' : 'warn', 'Stan z systemu Windows', `Windows zgłasza stan: ${d.health}.`);
     else add('info', 'Brak danych SMART', d.busType === 'USB'
@@ -209,27 +209,27 @@ function interpret(d) {
   const rank = { good: 0, warn: 1, bad: 2 };
   const lift = (lv) => { if (rank[lv] > rank[worst]) worst = lv; };
 
-  if (s.passed === false) { add('bad', 'Dysk zgłasza awarię (SMART FAILED)', 'Samoocena dysku wskazuje na zbliżającą się awarię. Zrób kopię zapasową natychmiast.'); score -= 60; lift('bad'); }
-  else if (s.passed === true) add('good', 'Samoocena SMART: w porządku', 'Dysk nie zgłasza progu awarii.');
+  if (s.passed === false) { add('bad', 'Dysk zgłasza awarię (SMART FAILED)', 'Samoocena dysku wskazuje na zbliżającą się awarię. Zrób kopię zapasową natychmiast.', 'smart'); score -= 60; lift('bad'); }
+  else if (s.passed === true) add('good', 'Samoocena SMART: w porządku', 'Dysk nie zgłasza progu awarii.', 'smart');
 
   const hot = d.mediaType === 'HDD' ? [50, 60] : [70, 80];
   if (s.temperatureC != null) {
-    if (s.temperatureC >= hot[1]) { add('bad', `Bardzo wysoka temperatura: ${s.temperatureC} °C`, 'Zapewnij chłodzenie, wysoka temperatura skraca życie dysku i może wyłączać SSD.'); score -= 20; lift('bad'); }
-    else if (s.temperatureC >= hot[0]) { add('warn', `Wysoka temperatura: ${s.temperatureC} °C`, 'Warto poprawić przepływ powietrza.'); score -= 8; lift('warn'); }
+    if (s.temperatureC >= hot[1]) { add('bad', `Bardzo wysoka temperatura: ${s.temperatureC} °C`, 'Zapewnij chłodzenie, wysoka temperatura skraca życie dysku i może wyłączać SSD.', 'temp'); score -= 20; lift('bad'); }
+    else if (s.temperatureC >= hot[0]) { add('warn', `Wysoka temperatura: ${s.temperatureC} °C`, 'Warto poprawić przepływ powietrza.', 'temp'); score -= 8; lift('warn'); }
   }
 
   const n = s.nvme;
   if (n) {
     if (n.criticalWarning) { add('bad', 'Krytyczne ostrzeżenie NVMe', `Flagi ostrzeżeń: 0x${Number(n.criticalWarning).toString(16)} (rezerwa, temperatura, niezawodność lub tryb tylko do odczytu).`); score -= 50; lift('bad'); }
     if (n.percentUsed != null) {
-      if (n.percentUsed >= 90) { add('bad', `Zużycie SSD: ${n.percentUsed}%`, 'Dysk jest bliski końca deklarowanej żywotności. Zaplanuj wymianę.'); score -= 35; lift('bad'); }
-      else if (n.percentUsed >= 70) { add('warn', `Zużycie SSD: ${n.percentUsed}%`, 'Większość deklarowanej żywotności wykorzystana.'); score -= 12; lift('warn'); }
-      else add('good', `Zużycie SSD: ${n.percentUsed}%`, 'Dużo zapasu żywotności.');
+      if (n.percentUsed >= 90) { add('bad', `Zużycie SSD: ${n.percentUsed}%`, 'Dysk jest bliski końca deklarowanej żywotności. Zaplanuj wymianę.', 'wear'); score -= 35; lift('bad'); }
+      else if (n.percentUsed >= 70) { add('warn', `Zużycie SSD: ${n.percentUsed}%`, 'Większość deklarowanej żywotności wykorzystana.', 'wear'); score -= 12; lift('warn'); }
+      else add('good', `Zużycie SSD: ${n.percentUsed}%`, 'Dużo zapasu żywotności.', 'wear');
       out.lifeLeftPct = Math.max(0, 100 - n.percentUsed);
     }
     if (n.availableSpare != null && n.spareThreshold != null && n.availableSpare < n.spareThreshold) { add('bad', `Zapas komórek poniżej progu (${n.availableSpare}%)`, 'Dostępna rezerwa spadła poniżej progu producenta.'); score -= 40; lift('bad'); }
     else if (n.availableSpare != null && n.availableSpare < 30) { add('warn', `Mała rezerwa zapasowych komórek (${n.availableSpare}%)`, ''); score -= 10; lift('warn'); }
-    if (n.mediaErrors > 0) { add('warn', `Błędy nośnika: ${n.mediaErrors}`, 'Kontroler zgłosił błędy integralności danych.'); score -= 15; lift('warn'); }
+    if (n.mediaErrors > 0) { add('warn', `Błędy nośnika: ${n.mediaErrors}`, 'Kontroler zgłosił błędy integralności danych.', 'errors'); score -= 15; lift('warn'); }
   }
 
   const bad = [];
@@ -241,21 +241,40 @@ function interpret(d) {
     const raw = Number(a.raw) % 4294967296;
     if (!raw) continue;
     const lv = (a.id === 5 && raw < 5) ? 'warn' : (a.id === 197 || a.id === 198 || raw >= 50 ? 'bad' : 'warn');
-    add(lv, `${a.name}: ${raw}`, a.desc); score -= lv === 'bad' ? 25 : 10; lift(lv);
+    add(lv, `${a.name}: ${raw}`, a.desc, 'errors'); score -= lv === 'bad' ? 25 : 10; lift(lv);
   }
   if (s.crcErrors > 0) { add('warn', `Błędy CRC interfejsu: ${s.crcErrors}`, attrInfo(199)[1]); score -= 4; lift('warn'); }
 
   if (s.lifeLeftPct != null && !n) {
     out.lifeLeftPct = s.lifeLeftPct;
-    if (s.lifeLeftPct <= 10) { add('bad', `Pozostała żywotność SSD: ${s.lifeLeftPct}%`, 'Dysk jest bliski końca żywotności.'); score -= 35; lift('bad'); }
-    else if (s.lifeLeftPct <= 30) { add('warn', `Pozostała żywotność SSD: ${s.lifeLeftPct}%`, ''); score -= 10; lift('warn'); }
+    if (s.lifeLeftPct <= 10) { add('bad', `Pozostała żywotność SSD: ${s.lifeLeftPct}%`, 'Dysk jest bliski końca żywotności.', 'wear'); score -= 35; lift('bad'); }
+    else if (s.lifeLeftPct <= 30) { add('warn', `Pozostała żywotność SSD: ${s.lifeLeftPct}%`, '', 'wear'); score -= 10; lift('warn'); }
   }
   if (s.powerOnHours != null && d.mediaType === 'HDD' && s.powerOnHours > 40000) {
     add('info', 'Dysk jest bardzo wyeksploatowany', `Ponad ${Math.round(s.powerOnHours / 8760 * 10) / 10} roku pracy – statystycznie rośnie ryzyko awarii. Trzymaj kopię zapasową.`);
   }
   out.status = worst;
   out.score = Math.max(0, Math.min(100, score));
-  if (out.status === 'good' && !out.findings.some((f) => f.level === 'good')) add('good', 'Brak niepokojących objawów', '');
+  // Stały zestaw czterech wierszy dla każdego dysku z SMART, zawsze w tej samej kolejności
+  const has = (k) => out.findings.some((f) => f.key === k);
+  if (!has('smart')) add('info', 'Samoocena SMART: brak danych', 'Dysk nie podaje ogólnej oceny.', 'smart');
+  if (d.mediaType !== 'HDD' && !has('wear')) {
+    const used = n && n.percentUsed != null ? n.percentUsed : s.percentUsed != null ? s.percentUsed : s.lifeLeftPct != null ? 100 - s.lifeLeftPct : null;
+    if (used != null) { add('good', `Zużycie SSD: ${used}%`, 'Dużo zapasu żywotności.', 'wear'); if (out.lifeLeftPct == null) out.lifeLeftPct = Math.max(0, 100 - used); }
+    else add('info', 'Zużycie SSD: brak danych', 'Dysk nie podaje wskaźnika zużycia.', 'wear');
+  }
+  if (!has('temp')) {
+    if (s.temperatureC != null) add('good', `Temperatura: ${s.temperatureC} °C`, 'W normie.', 'temp');
+    else add('info', 'Temperatura: brak danych', 'Dysk nie podaje temperatury.', 'temp');
+  }
+  if (!has('errors')) {
+    const known = n ? n.mediaErrors != null : (s.reallocated != null || s.pending != null);
+    if (known) add('good', 'Błędy nośnika: brak', n ? 'Kontroler nie zgłasza błędów integralności danych.' : 'Brak przeniesionych i oczekujących sektorów.', 'errors');
+    else add('info', 'Błędy nośnika: brak danych', 'Dysk nie podaje liczników błędów.', 'errors');
+  }
+  const order = ['smart', 'wear', 'temp', 'errors'];
+  const pos = (f) => { const i = order.indexOf(f.key); return i < 0 ? 99 : i; };
+  out.findings = out.findings.map((f, i) => ({ f, i })).sort((a, b) => pos(a.f) - pos(b.f) || a.i - b.i).map((x) => x.f);
   return out;
 }
 
