@@ -215,7 +215,7 @@ async function t(name, fn) {
   });
   await t('brak SMART w pendrive: spokojny komunikat zamiast błędu', () => {
     const info = smart.interpret({ smart: null, busType: 'USB' });
-    assert.strictEqual(info.status, 'unknown'); assert.ok(/pendrive/.test(info.findings[0].text));
+    assert.strictEqual(info.status, 'unknown'); assert.ok(/pendrive/i.test(info.findings[0].text));
   });
   await t('liczniki Windows Storage dla NVMe', () => {
     const s = smart.fromStorageCounter({ Temperature: 38, Wear: 4, PowerOnHours: 900 });
@@ -361,6 +361,11 @@ async function t(name, fn) {
     const r = drives.sysIds('sdb', root);
     assert.strictEqual(r.usb.vid, '13fe'); assert.strictEqual(r.usbInfo.speedMbps, 480); assert.strictEqual(r.usbInfo.version, '2.00');
     assert.strictEqual(r.usbInfo.maxPowerMa, 200); assert.strictEqual(r.usbInfo.product, 'USB DISK 2.0');
+  });
+  await t('pendrive z samymi licznikami Windows nie dostaje oceny punktowej', () => {
+    const r = smart.interpret({ busType: 'USB', mediaType: 'Wymienny', removable: true, smart: { source: 'storage', available: true, percentUsed: 0, attributes: [] } });
+    assert.strictEqual(r.score, null); assert.strictEqual(r.status, 'unknown');
+    assert.ok(/Pendrive i karty/.test(r.findings[0].text));
   });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
