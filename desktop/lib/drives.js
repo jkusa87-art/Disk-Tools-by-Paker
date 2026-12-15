@@ -124,12 +124,68 @@ function normalizeWindows(root) {
   return out;
 }
 
+// Dodatkowe dane urządzeń USB. Osobny skrypt: jeśli się nie uda, lista dysków działa jak dotąd.
+const WIN_USB_SCRIPT = String.raw`
+$ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+function Prop($id, $key) { try { (Get-PnpDeviceProperty -InstanceId $id -KeyName $key -ErrorAction Stop).Data } catch { $null } }
+function Iso($v) { if ($v -is [datetime]) { $v.ToString('o') } else { $null } }
+$blocks = @{}
+foreach ($v in @(Get-CimInstance Win32_Volume)) { if ($v.DriveLetter) { $blocks[[string]$v.DriveLetter.TrimEnd(':')] = $v.BlockSize } }
+$res = @{}
+foreach ($n in @(__INDEXES__)) {
+  $o = [ordered]@{}
+  try { $g = Get-Disk -Number $n; if ($g) { $o.partitionStyle = [string]$g.PartitionStyle; $o.readOnly = [bool]$g.IsReadOnly } } catch {}
+  try {
+    $d = Get-CimInstance Win32_DiskDrive -Filter ('Index=' + $n)
+    $c = [string]$d.PNPDeviceID
+    for ($i = 0; $i -lt 7 -and $c; $i++) {
+      $c = Prop $c 'DEVPKEY_Device_Parent'
+      if ($c -match '^USB\\VID_') {
+        $o.product = [string](Prop $c 'DEVPKEY_Device_BusReportedDeviceDesc')
+        $o.manufacturer = [string](Prop $c 'DEVPKEY_Device_Manufacturer')
+        $o.firstSeen = Iso (Prop $c 'DEVPKEY_Device_FirstInstallDate')
+        $o.lastSeen = Iso (Prop $c 'DEVPKEY_Device_LastArrivalDate')
+        break
+      }
+    }
+    $cl = [ordered]@{}
+    foreach ($p in @(Get-Partition -DiskNumber $n)) { if ($p.DriveLetter -and $blocks[[string]$p.DriveLetter]) { $cl[[string]$p.DriveLetter] = $blocks[[string]$p.DriveLetter] } }
+    $o.clusters = $cl
+  } catch {}
+  $res[[string]$n] = $o
+}
+ConvertTo-Json -InputObject $res -Depth 4 -Compress
+`;
+
+async function enrichUsbWindows(drives) {
+  const idx = drives.filter((d) => d.busType === 'USB').map((d) => d.index);
+  if (!idx.length) return;
+  try {
+    const script = WIN_USB_SCRIPT.replace('__INDEXES__', idx.join(','));
+    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { timeout: 20000 });
+    const j = JSON.parse(String(stdout || '').trim() || '{}');
+    for (const d of drives) {
+      const u = j[String(d.index)];
+      if (!u) continue;
+      d.usbInfo = {
+        product: trim(u.product) || null, manufacturer: trim(u.manufacturer) || null, partitionStyle: trim(u.partitionStyle) || null,
+        readOnly: typeof u.readOnly === 'boolean' ? u.readOnly : null, firstSeen: u.firstSeen || null, lastSeen: u.lastSeen || null
+      };
+      const cl = u.clusters || {};
+      for (const v of d.volumes) { const c = Number(cl[v.mount.charAt(0)]); if (c > 0) v.cluster = c; }
+    }
+  } catch { /* dane dodatkowe są opcjonalne */ }
+}
+
 async function listWindows() {
   const { err, stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', WIN_ENCODED], { timeout: 45000 });
   if (err && !stdout) throw new Error('Nie udało się odczytać listy dysków: ' + err.message);
   let root;
   try { root = JSON.parse(stdout.trim()); } catch (e) { throw new Error('Nieczytelna odpowiedź PowerShell: ' + e.message); }
-  return { drives: normalizeWindows(root), admin: !!root.admin, os: root.os || '' };
+  const drives = normalizeWindows(root);
+  await enrichUsbWindows(drives);
+  return { drives, admin: !!root.admin, os: root.os || '' };
 }
 
 // ─────────────── Linux ───────────────
@@ -143,7 +199,15 @@ function sysIds(blockName, sysRoot = '/sys') {
   for (let i = 0; i < 10 && cur && cur !== path.dirname(cur); i++) {
     if (!out.usb) {
       const v = readFile(path.join(cur, 'idVendor')), p = readFile(path.join(cur, 'idProduct'));
-      if (v && p) out.usb = { vid: v.toLowerCase(), pid: p.toLowerCase() };
+      if (v && p) {
+        out.usb = { vid: v.toLowerCase(), pid: p.toLowerCase() };
+        const num = (x) => { const n = parseFloat(x); return Number.isFinite(n) ? n : null; };
+        out.usbInfo = {
+          speedMbps: num(readFile(path.join(cur, 'speed'))), version: trim(readFile(path.join(cur, 'version'))) || null,
+          maxPowerMa: num((readFile(path.join(cur, 'bMaxPower')) || '').replace(/mA/i, '')),
+          manufacturer: trim(readFile(path.join(cur, 'manufacturer'))) || null, product: trim(readFile(path.join(cur, 'product'))) || null
+        };
+      }
     }
     if (!out.pci) {
       const v = readFile(path.join(cur, 'vendor')), dv = readFile(path.join(cur, 'device'));
@@ -174,7 +238,7 @@ function parseLsblk(json, sys = sysIds) {
       id: `lin:${b.name}`, index: i++, devicePath: b.path || `/dev/${b.name}`, model: trim(b.model), vendor: trim(b.vendor),
       serial: trim(b.serial), firmware: trim(b.rev), sizeBytes: Number(b.size) || 0, busType: bus,
       mediaType: bus === 'NVMe' ? 'SSD' : (rota ? 'HDD' : 'SSD'), removable: b.rm === true || b.rm === '1' || b.rm === 1 || bus === 'USB',
-      rotationRpm: null, health: '', usb: s.usb || null, pci: !s.usb && s.pci ? s.pci : null, volumes: mount, smart: null
+      rotationRpm: null, health: '', usb: s.usb || null, usbInfo: s.usbInfo || null, pci: !s.usb && s.pci ? s.pci : null, volumes: mount, smart: null
     };
     d.usbId = d.usb ? ids.identifyUsb({ vid: d.usb.vid, pid: d.usb.pid, model: d.model, vendor: d.vendor }) : null;
     d.pciId = d.pci ? ids.identifyPci(d.pci.ven) : null;

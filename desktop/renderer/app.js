@@ -92,7 +92,7 @@
   function volumeHtml(v) {
     const used = v.size && v.free != null ? v.size - v.free : null;
     return `<div class="vol">
-      <div class="vh"><b>${esc(v.mount.replace(/\\$/, '') || v.mount)}</b> ${esc(v.label || '')} <span>${esc(v.fs || '')}</span></div>
+      <div class="vh"><b>${esc(v.mount.replace(/\\$/, '') || v.mount)}</b> ${esc(v.label || '')} <span>${esc(v.fs || '')}${v.cluster ? ` · klaster ${fb(v.cluster)}` : ''}</span></div>
       ${used != null ? `<div class="usage"><i data-w="${Math.round((used / v.size) * 100)}"></i></div>
       <div class="vs"><span>zajęte ${fb(used)} z ${fb(v.size)}</span><span>wolne ${fb(v.free)}</span></div>` : v.size ? `<div class="vs"><span>${fb(v.size)}</span></div>` : ''}
     </div>`;
@@ -166,6 +166,25 @@
   }
 
 
+
+  const USB_SPEED = { 1.5: 'Low-Speed (USB 1.x)', 12: 'Full-Speed (USB 1.1)', 480: 'High-Speed (USB 2.0)', 5000: 'SuperSpeed 5 Gb/s (USB 3.0)', 10000: 'SuperSpeed+ 10 Gb/s (USB 3.1)', 20000: 'SuperSpeed+ 20 Gb/s (USB 3.2)' };
+  const fdate = (iso) => { const t = iso ? new Date(iso) : null; return t && !isNaN(t) ? t.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : null; };
+  function usbPanel(d) {
+    const u = d.usbInfo; if (!u) return '';
+    const rows = [
+      metric('Produkt zgłaszany przez urządzenie', u.product),
+      metric('Producent zgłaszany przez urządzenie', u.manufacturer),
+      metric('Prędkość łącza USB', u.speedMbps != null ? `${u.speedMbps} Mb/s${USB_SPEED[u.speedMbps] ? ' · ' + USB_SPEED[u.speedMbps] : ''}` : null),
+      metric('Wersja USB', u.version),
+      metric('Maksymalny pobór prądu', u.maxPowerMa != null ? u.maxPowerMa : null, 'mA'),
+      metric('Tablica partycji', u.partitionStyle && u.partitionStyle !== 'Unknown' ? u.partitionStyle : null),
+      metric('Ochrona przed zapisem', u.readOnly == null ? null : u.readOnly ? 'włączona (tylko do odczytu)' : 'wyłączona'),
+      metric('Pierwsze podłączenie do tego komputera', fdate(u.firstSeen)),
+      metric('Ostatnie podłączenie', fdate(u.lastSeen))
+    ].join('');
+    return rows ? `<div class="grid"><h3 class="sect">Dane urządzenia USB</h3>${rows}</div>` : '';
+  }
+
   function renderInfo(r) {
     const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
     const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
@@ -198,6 +217,7 @@
       </div>
       ${warns ? `<div class="panel"><ul class="findings">${warns}</ul></div>` : ''}
       <div class="panel"><h3>Ocena</h3><ul class="findings">${problems.map((f) => `<li class="${f.level}"><b>${esc(f.title)}</b><small>${esc(f.text)}</small></li>`).join('')}${verdict.join('')}${notes.join('')}</ul></div>
+      ${usbPanel(d)}
       <div class="grid">
         <h3 class="sect">Dane SMART odczytane z dysku</h3>
         ${metric('Temperatura', s.temperatureC, '°C', lv('temp'))}
