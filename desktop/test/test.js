@@ -351,6 +351,7 @@ async function t(name, fn) {
     assert.deepStrictEqual(titles(nvme), ['Samoocena SMART', 'Zużycie SSD', 'Temperatura', 'Błędy nośnika']);
   });
   await t('USB: prędkość i zasilanie z sysfs', () => {
+    if (process.platform === 'win32') return; // dowiązania symboliczne wymagają uprawnień; sysfs istnieje tylko w Linuxie
     const root = fs.mkdtempSync(path.join(tmp, 'sys-'));
     const dev = path.join(root, 'devices', 'usb1', '1-1');
     const blk = path.join(dev, '1-1:1.0', 'host0', 'block', 'sdb');
