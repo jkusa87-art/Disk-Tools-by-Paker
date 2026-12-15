@@ -350,6 +350,17 @@ async function t(name, fn) {
     assert.deepStrictEqual(titles(sata), titles(nvme));
     assert.deepStrictEqual(titles(nvme), ['Samoocena SMART', 'Zużycie SSD', 'Temperatura', 'Błędy nośnika']);
   });
+  await t('USB: prędkość i zasilanie z sysfs', () => {
+    const root = fs.mkdtempSync(path.join(tmp, 'sys-'));
+    const dev = path.join(root, 'devices', 'usb1', '1-1');
+    const blk = path.join(dev, '1-1:1.0', 'host0', 'block', 'sdb');
+    fs.mkdirSync(blk, { recursive: true }); fs.mkdirSync(path.join(root, 'block'), { recursive: true });
+    fs.symlinkSync(blk, path.join(root, 'block', 'sdb'));
+    for (const [k, v] of Object.entries({ idVendor: '13fe', idProduct: '4300', speed: '480', version: ' 2.00', bMaxPower: '200mA', manufacturer: 'Kingston', product: 'USB DISK 2.0' })) fs.writeFileSync(path.join(dev, k), v + '\n');
+    const r = drives.sysIds('sdb', root);
+    assert.strictEqual(r.usb.vid, '13fe'); assert.strictEqual(r.usbInfo.speedMbps, 480); assert.strictEqual(r.usbInfo.version, '2.00');
+    assert.strictEqual(r.usbInfo.maxPowerMa, 200); assert.strictEqual(r.usbInfo.product, 'USB DISK 2.0');
+  });
   await t('formatowanie', () => {
     assert.strictEqual(f.bytes(1536), '1,50 KiB'); assert.strictEqual(f.bytesSI(64e9), '64 GB'); assert.strictEqual(f.duration(3700), '1 h 1 min');
   });
