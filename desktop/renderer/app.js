@@ -186,7 +186,7 @@
   }
 
   function renderInfo(r) {
-    const d = r.drive, s = d.smart || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
+    const d = r.drive, s = (d.busType === 'USB' && d.smart && d.smart.source === 'storage' ? null : d.smart) || {}, n = s.nvme || {}, info = d.smartInfo || { findings: [], status: 'unknown' };
     const col = { good: '#43a047', warn: '#fb8c00', bad: '#e53935', unknown: '#90a4ae' }[info.status];
     const score = info.score == null ? 0 : info.score;
     const statusText = { good: 'Dobry stan', warn: 'Wymaga uwagi', bad: 'Zły stan', unknown: 'Brak danych' }[info.status];
@@ -246,7 +246,8 @@
       </div>
       ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
         ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
-      <p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>`;
+      ${info.score != null || r.history.length ? `<p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>` : ''}`;
+    $('#infoBody').querySelectorAll('.grid').forEach((g) => { if (!g.querySelector('.card')) g.remove(); });
     applyDyn($('#infoBody'));
     $('#btnSmart').onclick = loadSmart;
     $('#btnCopy').onclick = async () => { await navigator.clipboard.writeText(summaryText(d)); $('#btnCopy').textContent = 'Skopiowano'; };
