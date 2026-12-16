@@ -109,8 +109,8 @@ FunctionEnd
 
 LangString T_WELCOME ${LANG_POLISH} "Disk Tools by Paker"
 LangString T_WELCOME ${LANG_ENGLISH} "Disk Tools by Paker"
-LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do sprawdzania dysków z rodziny Paker – bez reklam, bez konta i bez śledzenia.$\r$\n$\r$\nSMART, prędkość, bufor SLC, skan powierzchni oraz test, czy pendrive i karta mają naprawdę taką pojemność, jaką deklarują.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
-LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free drive checker from the Paker family – no ads, no account and no tracking.$\r$\n$\r$\nSMART, speed, SLC cache, surface scan and a test whether a USB stick or card really has the capacity it claims.$\r$\n$\r$\nClick Next to continue."
+LangString T_WELCOME_TEXT ${LANG_POLISH} "Darmowy program do sprawdzania dysków z rodziny Paker – bez konta.$\r$\n$\r$\nSMART, prędkość, bufor SLC, skan powierzchni oraz test, czy pendrive i karta mają naprawdę taką pojemność, jaką deklarują.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
+LangString T_WELCOME_TEXT ${LANG_ENGLISH} "A free drive checker from the Paker family – no account needed.$\r$\n$\r$\nSMART, speed, SLC cache, surface scan and a test whether a USB stick or card really has the capacity it claims.$\r$\n$\r$\nClick Next to continue."
 LangString T_FINISH ${LANG_POLISH} "Gotowe"
 LangString T_FINISH ${LANG_ENGLISH} "Done"
 LangString T_FINISH_TEXT ${LANG_POLISH} "Disk Tools by Paker jest zainstalowany.$\r$\n$\r$\nProgram niczego nie wysyła z Twojego komputera. Przy uruchomieniu Windows zapyta o zgodę administratora – bez niej nie da się odczytać SMART."
