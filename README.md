@@ -1,6 +1,6 @@
 # Disk Tools by Paker – sprawdzi każdy dysk
 
-Darmowy program (GPL v3) do Windows i Linuksa, bez reklam, konta i telemetrii.
+Darmowy program (GPL v3) do Windows i Linuksa, bez konta.
 
 - **Stan dysku**: SMART (godziny pracy, firmware, błędy, temperatura, zużycie), ocena 0–100 po polsku, historia zmian.
 - **Pendrive i karty**: test prawdziwej pojemności (szybki i pełny), test stabilności, producent kontrolera po VID/PID, wykrywanie podróbek.
