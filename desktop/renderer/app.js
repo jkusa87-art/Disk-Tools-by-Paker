@@ -244,13 +244,53 @@
         ${metric('Czas zajętości kontrolera', n.raw && n.raw.controller_busy_time && (n.raw.controller_busy_time.n != null ? n.raw.controller_busy_time.n : n.raw.controller_busy_time), 'min')}
         ${metric('Czujniki temperatury', n.raw && Array.isArray(n.raw.temperature_sensors) ? n.raw.temperature_sensors.filter((x) => x != null).join(' / ') : null, '°C')}
       </div>
-      ${attrs.length ? `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa</th></tr>
-        ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td>${a.id}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num">${esc(a.rawText)}</td></tr>`).join('')}</table></div>` : ''}
       ${info.score != null || r.history.length ? `<p class="note">Zapisanych pomiarów SMART tego dysku: ${r.history.length} (jeden na dobę, służą do wykrywania pogorszenia).</p>` : ''}`;
     $('#infoBody').querySelectorAll('.grid').forEach((g) => { if (!g.querySelector('.card')) g.remove(); });
     applyDyn($('#infoBody'));
+    renderSmartTab(d, s, n);
     $('#btnSmart').onclick = loadSmart;
     $('#btnCopy').onclick = async () => { await navigator.clipboard.writeText(summaryText(d)); $('#btnCopy').textContent = 'Skopiowano'; };
+  }
+
+  // ───────── Odczyt SMART: klasyczna tabela surowych atrybutów (SATA) lub dziennik zdrowia NVMe ─────────
+  function hex(v, w) { if (v == null || !isFinite(v)) return ''; return Number(v).toString(16).toUpperCase().padStart(w, '0'); }
+  function renderSmartTab(d, s, n) {
+    const el = $('#smartBody'); if (!el) return;
+    const attrs = s.attributes || [];
+    const num = (v) => (v && typeof v === 'object' ? (v.n != null ? v.n : v.value) : v);
+    let body = '';
+    if (attrs.length) {
+      body = `<div class="panel tbl"><h3>Atrybuty SMART <small>(najedź na nazwę, aby zobaczyć opis)</small></h3><table><tr><th></th><th>ID</th><th>Atrybut</th><th>Wartość</th><th>Najgorsza</th><th>Próg</th><th>Surowa (hex)</th><th>Surowa</th></tr>
+        ${attrs.map((a) => `<tr class="${a.failing ? 'badrow' : ''}"><td><i class="dot ${a.failing ? 'bad' : (a.weight === 'info' ? '' : 'good')}"></i></td><td>${hex(a.id, 2)}</td><td title="${esc(a.desc)}">${esc(a.name)}</td><td class="num">${a.value ?? ''}</td><td class="num">${a.worst ?? ''}</td><td class="num">${a.thresh ?? ''}</td><td class="num mono">${a.raw != null ? hex(a.raw, 12) : ''}</td><td class="num">${esc(a.rawText || (a.raw != null ? a.raw : ''))}</td></tr>`).join('')}</table></div>`;
+    } else if (n && n.raw) {
+      const r = n.raw, cb = num(r.critical_warning);
+      const rows = [
+        ['01', 'Ostrzeżenie krytyczne', r.critical_warning, cb ? 'bad' : 'good'],
+        ['02', 'Temperatura złożona', r.temperature, r.temperature != null && r.temperature >= 70 ? 'warn' : 'good', r.temperature != null ? r.temperature + ' °C' : ''],
+        ['03', 'Dostępny zapas komórek', r.available_spare, r.available_spare != null && r.available_spare_threshold != null && r.available_spare <= r.available_spare_threshold ? 'bad' : 'good', r.available_spare != null ? r.available_spare + ' %' : ''],
+        ['04', 'Próg zapasu komórek', r.available_spare_threshold, '', r.available_spare_threshold != null ? r.available_spare_threshold + ' %' : ''],
+        ['05', 'Zużycie (percentage used)', r.percentage_used, r.percentage_used >= 100 ? 'bad' : r.percentage_used >= 90 ? 'warn' : 'good', r.percentage_used != null ? r.percentage_used + ' %' : ''],
+        ['06', 'Odczytane jednostki danych', r.data_units_read, '', n.dataReadBytes != null ? fb(n.dataReadBytes) : ''],
+        ['07', 'Zapisane jednostki danych', r.data_units_written, '', n.dataWrittenBytes != null ? fb(n.dataWrittenBytes) : ''],
+        ['08', 'Polecenia odczytu', r.host_reads, ''],
+        ['09', 'Polecenia zapisu', r.host_writes, ''],
+        ['0A', 'Czas zajętości kontrolera (min)', r.controller_busy_time, ''],
+        ['0B', 'Liczba włączeń', r.power_cycles, ''],
+        ['0C', 'Godziny pracy', r.power_on_hours, '', r.power_on_hours != null ? fhours(num(r.power_on_hours)) : ''],
+        ['0D', 'Nagłe wyłączenia', r.unsafe_shutdowns, ''],
+        ['0E', 'Błędy nośnika i integralności danych', r.media_errors, num(r.media_errors) > 0 ? 'bad' : 'good'],
+        ['0F', 'Wpisy w dzienniku błędów', r.num_err_log_entries, ''],
+        ['10', 'Czas w temperaturze ostrzegawczej (min)', r.warning_temp_time, num(r.warning_temp_time) > 0 ? 'warn' : ''],
+        ['11', 'Czas w temperaturze krytycznej (min)', r.critical_comp_time, num(r.critical_comp_time) > 0 ? 'bad' : '']
+      ].filter((x) => x[2] != null);
+      (Array.isArray(r.temperature_sensors) ? r.temperature_sensors : []).forEach((t, i) => { if (t != null) rows.push([hex(0x12 + i, 2), 'Czujnik temperatury ' + (i + 1), t, '', t + ' °C']); });
+      body = `<div class="panel tbl"><h3>Dziennik zdrowia NVMe <small>(odpowiednik atrybutów SMART dla dysków NVMe)</small></h3><table><tr><th></th><th>ID</th><th>Parametr</th><th>Surowa (hex)</th><th>Surowa</th><th>Opis</th></tr>
+        ${rows.map((x) => { const v = num(x[2]); return `<tr class="${x[3] === 'bad' ? 'badrow' : ''}"><td><i class="dot ${x[3] || ''}"></i></td><td>${x[0]}</td><td>${esc(x[1])}</td><td class="num mono">${hex(v, 12)}</td><td class="num">${Number(v).toLocaleString('pl-PL')}</td><td>${esc(x[4] || '')}</td></tr>`; }).join('')}</table></div>`;
+    } else {
+      body = '<div class="empty">Ten dysk nie udostępnia surowych danych SMART. Uruchom program jako administrator albo odśwież SMART w zakładce Stan dysku.</div>';
+    }
+    el.className = '';
+    el.innerHTML = `<div class="panel"><div class="sb">${esc(d.model)} · ${d.smartctl ? 'Źródło: smartctl' : (s.source === 'wmi' ? 'Źródło: Windows (WMI)' : (s.source === 'storage' ? 'Źródło: liczniki Windows Storage' : ''))}</div></div>${body}`;
   }
 
   // ───────── wybór woluminu ─────────
