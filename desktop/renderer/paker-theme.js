@@ -29,8 +29,16 @@
   };
   var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null, btn;
   function lang() { var c = (root.lang || navigator.language || 'en').slice(0, 2).toLowerCase(); return L[c] ? c : 'en'; }
-  function get() { var v = null; try { v = localStorage.getItem(KEY); } catch (e) { /* brak dostępu do pamięci */ } return ORDER.indexOf(v) >= 0 ? v : 'system'; }
+  function tSel() { var e = document.getElementById('setTheme') || document.getElementById('theme'); return e && e.tagName === 'SELECT' ? e : null; }
+  function tChk() { var e = document.getElementById('dark'); return e && e.tagName === 'INPUT' && e.type === 'checkbox' ? e : null; }
+  function get() {
+    var tc = tChk(); if (tc) return tc.checked ? 'dark' : 'light';
+    var ts = tSel(); if (ts) { var tv = ts.value; return tv === 'light' || tv === 'dark' ? tv : 'system'; }
+    return get0();
+  }
+  function get0() { var v = null; try { v = localStorage.getItem(KEY); } catch (e) { /* brak dostępu do pamięci */ } return ORDER.indexOf(v) >= 0 ? v : 'system'; }
   function apply(pref) {
+    if (tSel() || tChk()) { if (btn) { btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' + ICON[pref] + '</svg>'; btn.title = btn.ariaLabel = L[lang()][ORDER.indexOf(pref)]; } return; }
     var res = pref === 'system' ? (mq && mq.matches ? 'dark' : 'light') : pref;
     root.dataset.themePref = pref; root.dataset.theme = res;
     root.style.colorScheme = res;
@@ -39,7 +47,15 @@
       btn.title = btn.ariaLabel = L[lang()][ORDER.indexOf(pref)];
     }
   }
-  function set(pref) { try { localStorage.setItem(KEY, pref); } catch (e) { /* ignoruj */ } apply(pref); }
+  function set(pref) {
+    var tc = tChk();
+    if (tc) { tc.checked = pref === 'dark'; tc.dispatchEvent(new Event('change', { bubbles: true })); apply(get()); return; }
+    var ts = tSel();
+    if (ts) {
+      var has = function (v) { return Array.prototype.some.call(ts.options, function (o) { return o.value === v; }); };
+      var want = pref === 'system' ? (has('auto') ? 'auto' : 'system') : pref;
+      ts.value = want; ts.dispatchEvent(new Event('change', { bubbles: true })); apply(get()); return;
+    } try { localStorage.setItem(KEY, pref); } catch (e) { /* ignoruj */ } apply(pref); }
   function mount() {
     if (document.getElementById('paker-theme')) { btn = document.getElementById('paker-theme'); }
     else {
@@ -47,8 +63,9 @@
       var slot = document.querySelector('[data-theme-slot]') || document.querySelector('header');
       if (slot) slot.appendChild(btn); else btn.className = 'floating', document.body.appendChild(btn);
     }
-    btn.addEventListener('click', function () { set(ORDER[(ORDER.indexOf(get()) + 1) % 3]); });
+    btn.addEventListener('click', function () { var o = tChk() ? ['light', 'dark'] : ORDER; set(o[(o.indexOf(get()) + 1) % o.length]); });
     apply(get());
+    var ts0 = tSel() || tChk(); if (ts0) ts0.addEventListener('change', function () { apply(get()); });
     mountLang();
   }
 
@@ -79,12 +96,13 @@
   var flagSvg = function (c, px) { return '<svg viewBox="10 0 40 40" width="' + px + '" height="' + px + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + FLAG[c] + '</svg>'; };
   var globeSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
   var lbtn, pop;
-  function selEl() { var s = document.getElementById('lang') || document.getElementById('langSel'); return s && s.tagName === 'SELECT' ? s : null; }
+  function selEl() { var ids = ['lang', 'langSel', 'langBtn', 'setLang', 'language']; for (var i = 0; i < ids.length; i++) { var s = document.getElementById(ids[i]); if (s && s.tagName === 'SELECT') return s; } return null; }
+  function selCodes(s) { return Array.prototype.map.call(s.options, function (o) { return o.value; }).filter(function (c) { return CODES.indexOf(c) >= 0; }); }
   function stored() { var v = null; try { v = localStorage.getItem('paker-lang') || localStorage.getItem('lang'); } catch (e) { /* brak dostępu */ } return v; }
   function sysCode() { var c = (navigator.language || 'en').slice(0, 2).toLowerCase(); return CODES.indexOf(c) >= 0 ? c : 'en'; }
   function langBtns() { return Array.prototype.slice.call(document.querySelectorAll('.lang button[data-lang]')); }
-  function avail() { var b = selEl() ? [] : langBtns(); return b.length ? b.map(function (x) { return x.getAttribute('data-lang'); }).filter(function (c) { return CODES.indexOf(c) >= 0; }) : CODES; }
-  function pref() { var s = selEl(); if (s) return s.value || 'system'; var b = langBtns().filter(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); if (b.length) return b[0].getAttribute('data-lang'); return stored() || 'system'; }
+  function avail() { var se = selEl(); if (se) { var sc = selCodes(se); return sc.length ? sc : CODES; } var b = langBtns(); return b.length ? b.map(function (x) { return x.getAttribute('data-lang'); }).filter(function (c) { return CODES.indexOf(c) >= 0; }) : CODES; }
+  function pref() { var s = selEl(); if (s) { var sv = s.value; return CODES.indexOf(sv) >= 0 ? sv : 'system'; } var b = langBtns().filter(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); if (b.length) return b[0].getAttribute('data-lang'); return stored() || 'system'; }
   function resolved() { var v = pref(); if (CODES.indexOf(v) >= 0) return v; var d = (root.lang || '').slice(0, 2).toLowerCase(); return CODES.indexOf(d) >= 0 && v !== 'system' ? d : sysCode(); }
   function chooseLang(code) {
     closePop();
@@ -95,7 +113,7 @@
       setTimeout(updLang, 0); return;
     }
     if (s) {
-      var want = code === 'system' ? (Array.prototype.some.call(s.options, function (o) { return o.value === 'system'; }) ? 'system' : sysCode()) : code;
+      var want = code === 'system' ? (Array.prototype.some.call(s.options, function (o) { return o.value === 'system' || o.value === 'auto'; }) ? (Array.prototype.some.call(s.options, function (o) { return o.value === 'auto'; }) ? 'auto' : 'system') : sysCode()) : code;
       s.value = want;
       if (s.value === want) { s.dispatchEvent(new Event('change', { bubbles: true })); setTimeout(updLang, 0); return; }
     }
@@ -115,7 +133,7 @@
     if (pop) { closePop(); return; }
     var c = resolved(), cur = pref();
     pop = document.createElement('div'); pop.id = 'paker-lang-pop'; pop.setAttribute('role', 'listbox');
-    var A = avail(), items = (A === CODES ? [['system', SYSNAME[c], globeSvg]] : []).concat(A.map(function (k) { return [k, NAMES[k], '<span class="pl-f">' + flagSvg(k, 22) + '</span>']; }));
+    var A = avail(), items = ((A === CODES || selEl()) ? [['system', SYSNAME[c], globeSvg]] : []).concat(A.map(function (k) { return [k, NAMES[k], '<span class="pl-f">' + flagSvg(k, 22) + '</span>']; }));
     items.forEach(function (it) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('data-notr', '');
       if (it[0] === cur || (it[0] === 'system' && CODES.indexOf(cur) < 0)) b.className = 'on';
@@ -147,7 +165,7 @@
   var css = '#paker-theme{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.8;cursor:pointer}' +
     '#paker-theme:hover{opacity:1;background:rgba(127,127,127,.18)}#paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}' +
     '#paker-theme.floating{position:fixed;top:8px;right:8px;z-index:30}@media print{#paker-theme{display:none}}' +
-    '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-lang.floating{position:fixed;top:8px;right:52px;z-index:30}.paker-has-lang select#lang,.paker-has-lang select#langSel{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
+    '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-lang.floating{position:fixed;top:8px;right:52px;z-index:30}.paker-has-lang select#lang,.paker-has-lang select#langSel,.paker-has-lang select#langBtn{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
   if (!document.querySelector('link[href$="paker-theme.css"]')) { var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   apply(get()); /* od razu, żeby nie mignęło złym motywem */
   if (mq) (mq.addEventListener ? mq.addEventListener('change', function () { if (get() === 'system') apply('system'); }) : mq.addListener(function () { if (get() === 'system') apply('system'); }));
