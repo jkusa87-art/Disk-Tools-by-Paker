@@ -56,17 +56,25 @@
       var want = pref === 'system' ? (has('auto') ? 'auto' : 'system') : pref;
       ts.value = want; ts.dispatchEvent(new Event('change', { bubbles: true })); apply(get()); return;
     } try { localStorage.setItem(KEY, pref); } catch (e) { /* ignoruj */ } apply(pref); }
+  var bar;
+  function place() {
+    if (!bar) return;
+    bar.style.top = '8px';
+    root.style.setProperty('--paker-bar-w', bar.offsetWidth + 'px');
+  }
   function mount() {
+    bar = document.getElementById('paker-bar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'paker-bar'; document.body.appendChild(bar); }
+    root.classList.add('paker-bar');
     if (document.getElementById('paker-theme')) { btn = document.getElementById('paker-theme'); }
-    else {
-      btn = document.createElement('button'); btn.id = 'paker-theme'; btn.type = 'button';
-      var slot = document.querySelector('[data-theme-slot]') || document.querySelector('header');
-      if (slot) slot.appendChild(btn); else btn.className = 'floating', document.body.appendChild(btn);
-    }
+    else { btn = document.createElement('button'); btn.id = 'paker-theme'; btn.type = 'button'; }
+    bar.appendChild(btn);
     btn.addEventListener('click', function () { var o = tChk() ? ['light', 'dark'] : ORDER; set(o[(o.indexOf(get()) + 1) % o.length]); });
     apply(get());
     var ts0 = tSel() || tChk(); if (ts0) ts0.addEventListener('change', function () { apply(get()); });
     mountLang();
+    mountFav();
+    place(); window.addEventListener('resize', place); setTimeout(place, 300); setTimeout(place, 1500);
   }
 
   /* ───── wybór języka: kółko z flagą obok ikony motywu, po kliknięciu lista języków ───── */
@@ -148,11 +156,62 @@
     pop.style.left = left + 'px'; pop.style.top = top + 'px';
     document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', onKey, true);
   }
+
+  /* ───── „Dodaj do ulubionych”: gwiazdka w tym samym pasku (tylko w przeglądarce) ───── */
+  var FAV = {
+    pl: ['Dodaj do ulubionych', 'Naciśnij {k}, aby dodać tę stronę do ulubionych.', 'Otwórz menu przeglądarki i wybierz „Dodaj do zakładek”.'],
+    en: ['Add to favorites', 'Press {k} to add this page to your favorites.', 'Open the browser menu and choose “Add bookmark”.'],
+    de: ['Zu Favoriten hinzufügen', 'Drücke {k}, um diese Seite zu den Favoriten hinzuzufügen.', 'Öffne das Browsermenü und wähle „Lesezeichen hinzufügen“.'],
+    fr: ['Ajouter aux favoris', 'Appuyez sur {k} pour ajouter cette page aux favoris.', 'Ouvrez le menu du navigateur et choisissez « Ajouter un favori ».'],
+    es: ['Añadir a favoritos', 'Pulsa {k} para añadir esta página a favoritos.', 'Abre el menú del navegador y elige «Añadir marcador».'],
+    it: ['Aggiungi ai preferiti', 'Premi {k} per aggiungere questa pagina ai preferiti.', 'Apri il menu del browser e scegli «Aggiungi segnalibro».'],
+    pt: ['Adicionar aos favoritos', 'Prima {k} para adicionar esta página aos favoritos.', 'Abra o menu do navegador e escolha «Adicionar marcador».'],
+    nl: ['Toevoegen aan favorieten', 'Druk op {k} om deze pagina aan je favorieten toe te voegen.', 'Open het browsermenu en kies “Bladwijzer toevoegen”.'],
+    cs: ['Přidat do oblíbených', 'Stiskněte {k} a přidejte tuto stránku do oblíbených.', 'Otevřete nabídku prohlížeče a zvolte „Přidat záložku“.'],
+    sk: ['Pridať do obľúbených', 'Stlačte {k} a pridajte túto stránku do obľúbených.', 'Otvorte ponuku prehliadača a vyberte „Pridať záložku“.'],
+    uk: ['Додати до обраного', 'Натисніть {k}, щоб додати цю сторінку до обраного.', 'Відкрийте меню браузера та виберіть «Додати закладку».'],
+    ru: ['Добавить в избранное', 'Нажмите {k}, чтобы добавить эту страницу в избранное.', 'Откройте меню браузера и выберите «Добавить закладку».'],
+    tr: ['Sık kullanılanlara ekle', 'Bu sayfayı sık kullanılanlara eklemek için {k} tuşlarına basın.', 'Tarayıcı menüsünü açıp “Yer imi ekle” seçeneğini seçin.'],
+    zh: ['添加到收藏夹', '按 {k} 将此页面添加到收藏夹。', '打开浏览器菜单，选择“添加书签”。']
+  };
+  var STAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+  function inBrowser() {
+    if (!/^https?:$/.test(location.protocol)) return false;
+    if (/Electron|; wv\)|\bwv\b/i.test(navigator.userAgent)) return false;
+    try { if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return false; } catch (e) { /* ignoruj */ }
+    return true;
+  }
+  var favTip = null;
+  function favText(i) { var c = resolved(); return (FAV[c] || FAV.en)[i]; }
+  function favKeys() {
+    if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) return null;
+    return /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘ + D' : 'Ctrl + D';
+  }
+  function favClick() {
+    if (favTip) { favTip.remove(); favTip = null; return; }
+    var k = favKeys(), r = fbtn.getBoundingClientRect();
+    favTip = document.createElement('div'); favTip.id = 'paker-fav-tip'; favTip.setAttribute('data-notr', ''); favTip.setAttribute('role', 'status');
+    favTip.textContent = k ? favText(1).replace('{k}', k) : favText(2);
+    document.body.appendChild(favTip);
+    var w = favTip.offsetWidth; favTip.style.top = (r.bottom + 8) + 'px'; favTip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    var off = function () { if (favTip) { favTip.remove(); favTip = null; } document.removeEventListener('mousedown', off, true); };
+    setTimeout(off, 5000); document.addEventListener('mousedown', off, true);
+  }
+  var fbtn;
+  function mountFav() {
+    if (fbtn || !inBrowser() || !bar) return;
+    fbtn = document.createElement('button'); fbtn.id = 'paker-fav'; fbtn.type = 'button'; fbtn.setAttribute('data-notr', '');
+    fbtn.innerHTML = STAR; bar.insertBefore(fbtn, bar.firstChild);
+    var upd = function () { fbtn.title = fbtn.ariaLabel = favText(0); };
+    upd(); fbtn.addEventListener('click', favClick);
+    new MutationObserver(upd).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    window.addEventListener('storage', upd);
+    place();
+  }
   function mountLang() {
     if (!btn || document.getElementById('paker-lang')) return;
     lbtn = document.createElement('button'); lbtn.id = 'paker-lang'; lbtn.type = 'button'; lbtn.setAttribute('data-notr', '');
-    if (btn.className) lbtn.className = btn.className;
-    btn.parentNode.insertBefore(lbtn, btn);
+    bar.insertBefore(lbtn, btn);
     lbtn.addEventListener('click', openPop);
     root.classList.add('paker-has-lang');
     langBtns().forEach(function (x) { if (x.parentNode && !selEl()) x.parentNode.style.display = 'none'; });
@@ -162,10 +221,10 @@
   }
 
   /* Gdy strona ma CSP bez 'unsafe-inline', dołącz paker-theme.css; inaczej style wstrzykujemy sami. */
-  var css = '#paker-theme{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.8;cursor:pointer}' +
-    '#paker-theme:hover{opacity:1;background:rgba(127,127,127,.18)}#paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}' +
-    '#paker-theme.floating{position:fixed;top:8px;right:8px;z-index:30}@media print{#paker-theme{display:none}}' +
-    '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-lang.floating{position:fixed;top:8px;right:52px;z-index:30}.paker-has-lang select#lang,.paker-has-lang select#langSel,.paker-has-lang select#langBtn{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
+  var css = '#paker-fav{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}#paker-fav:hover{opacity:1;border-color:#3b9eff}#paker-fav:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-fav-tip{position:fixed;z-index:2147483000;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.35 system-ui,sans-serif}@media print{#paker-fav,#paker-fav-tip{display:none}}' + '#paker-theme{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}' +
+    '#paker-theme:hover{opacity:1;border-color:#3b9eff}#paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}' +
+    '#paker-bar{position:fixed;top:8px;right:12px;z-index:2000;display:flex;align-items:center;gap:8px;margin:0}html.paker-bar body>header,html.paker-bar body>div>header,html.paker-bar #app>header,html.paker-bar main>header{padding-right:calc(var(--paker-bar-w,88px) + 20px)!important;box-sizing:border-box}@media print{#paker-bar{display:none}}@media print{#paker-theme{display:none}}' +
+    '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}.paker-has-lang select#lang,.paker-has-lang select#langSel,.paker-has-lang select#langBtn{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
   if (!document.querySelector('link[href$="paker-theme.css"]')) { var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   apply(get()); /* od razu, żeby nie mignęło złym motywem */
   if (mq) (mq.addEventListener ? mq.addEventListener('change', function () { if (get() === 'system') apply('system'); }) : mq.addListener(function () { if (get() === 'system') apply('system'); }));
