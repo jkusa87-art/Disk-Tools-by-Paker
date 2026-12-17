@@ -128,3 +128,6 @@ canvas { width: 100%; display: block; }
 :root[data-theme="dark"] .banner.info { background: #14283c; color: #90caf9; }
 :root[data-theme="dark"] .tbl th { border-color: #2c363b; } :root[data-theme="dark"] .tbl td { border-color: #2c363b; }
 :root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background: #171c1f; color: var(--ink); border: 1px solid #37474f; }
+
+header select{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;padding:6px 8px;font:inherit}
+header select option{color:#000}
