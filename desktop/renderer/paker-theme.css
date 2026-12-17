@@ -30,6 +30,8 @@
 #paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}
 #paker-bar{position:fixed;top:8px;right:12px;z-index:2000;display:flex;align-items:center;gap:8px;margin:0}
 html.paker-bar body>header,html.paker-bar body>div>header,html.paker-bar #app>header,html.paker-bar main>header{padding-right:calc(var(--paker-bar-w,88px) + 20px)!important;box-sizing:border-box}
+@media (max-width:560px){html.paker-bar body{padding-top:52px!important;box-sizing:border-box}
+}
 @media print{#paker-bar{display:none}
 }
 @media print{#paker-theme{display:none}
