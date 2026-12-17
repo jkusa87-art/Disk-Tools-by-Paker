@@ -104,3 +104,6 @@ canvas { width: 100%; display: block; }
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--info); }
 .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+
+.tbl td.mono { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }
+.tbl .dot { margin-right: 0; }
