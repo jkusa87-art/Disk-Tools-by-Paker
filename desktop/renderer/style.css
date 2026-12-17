@@ -107,3 +107,24 @@ canvas { width: 100%; display: block; }
 
 .tbl td.mono { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }
 .tbl .dot { margin-right: 0; }
+
+/* Motyw ciemny (jasny jest paletą domyślną; przełącznik: paker-theme.js) */
+:root[data-theme="dark"] { --bg: #171c1f; --ink: #e0e6e9; --muted: #90a4ae; --head: #263238; --good: #66bb6a; --warn: #ffa726; --bad: #ef5350; --info: #90a4ae; }
+:root[data-theme="dark"] aside { background: #1d2427; border-right-color: #2c363b; }
+:root[data-theme="dark"] .drive, :root[data-theme="dark"] .panel, :root[data-theme="dark"] .grid { background: #222a2e; box-shadow: none; }
+:root[data-theme="dark"] .drive:hover { border-color: #2b6f66; }
+:root[data-theme="dark"] .tabs { background: var(--bg); }
+:root[data-theme="dark"] .tabs button { background: #2c363b; color: var(--ink); }
+:root[data-theme="dark"] .tabs button.on { background: var(--teal-dark); color: #fff; }
+:root[data-theme="dark"] button { color: var(--ink); }
+:root[data-theme="dark"] header button, :root[data-theme="dark"] button.dark, :root[data-theme="dark"] button.stop { color: #fff; }
+:root[data-theme="dark"] .card .v { color: #cfd8dc; } :root[data-theme="dark"] .card .v.na { color: #607d8b; }
+:root[data-theme="dark"] .findings li, :root[data-theme="dark"] .card { border-bottom-color: #2c363b; }
+:root[data-theme="dark"] .pill.good { background: #1b3a1e; color: #a5d6a7; }
+:root[data-theme="dark"] .pill.warn { background: #4a2f0b; color: #ffcc80; }
+:root[data-theme="dark"] .pill.bad { background: #4a1a1a; color: #ef9a9a; }
+:root[data-theme="dark"] .pill.usb { background: #12304f; color: #90caf9; }
+:root[data-theme="dark"] .banner { background: #3a2a14; color: #ffb74d; }
+:root[data-theme="dark"] .banner.info { background: #14283c; color: #90caf9; }
+:root[data-theme="dark"] .tbl th { border-color: #2c363b; } :root[data-theme="dark"] .tbl td { border-color: #2c363b; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background: #171c1f; color: var(--ink); border: 1px solid #37474f; }
