@@ -1,3 +1,24 @@
+#paker-settings{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}
+#paker-settings:hover{opacity:1;border-color:#3b9eff}
+#paker-settings:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}
+#paker-set{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font:14px/1.3 system-ui,sans-serif}
+#paker-set .ps-box{width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:16px;border-radius:14px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#paker-set .ps-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:17px}
+#paker-set .ps-x{border:0;background:transparent;color:inherit;font-size:24px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}
+#paker-set .ps-x:hover{background:rgba(127,127,127,.2)}
+#paker-set .ps-seg{display:flex;gap:6px}
+#paker-set .ps-seg button,#paker-set .ps-grid button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(127,127,127,.4);border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}
+#paker-set .ps-seg button{flex:1;justify-content:center}
+#paker-set button.on{border-color:#3b9eff;background:rgba(59,158,255,.18);font-weight:600}
+#paker-set .ps-seg button:hover,#paker-set .ps-grid button:hover{background:rgba(127,127,127,.18)}
+#paker-set .ps-s{margin:16px 0 8px;font-weight:600;opacity:.8}
+#paker-set .ps-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#paker-set .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}
+#paker-set .pl-f svg{display:block;width:100%;height:100%}
+#paker-set .pl-g{align-items:center;justify-content:center;border-color:transparent}
+#paker-set .ps-a{display:inline-block;margin-top:16px;color:#3b9eff}
+@media print{#paker-settings,#paker-set{display:none}
+}
 #paker-fav{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}
 #paker-fav:hover{opacity:1;border-color:#3b9eff}
 #paker-fav:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}
