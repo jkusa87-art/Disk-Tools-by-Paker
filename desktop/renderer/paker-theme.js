@@ -49,11 +49,105 @@
     }
     btn.addEventListener('click', function () { set(ORDER[(ORDER.indexOf(get()) + 1) % 3]); });
     apply(get());
+    mountLang();
   }
+
+  /* ───── wybór języka: kółko z flagą obok ikony motywu, po kliknięciu lista języków ───── */
+  var CODES = ['en','pl','de','fr','es','it','pt','nl','cs','sk','uk','ru','tr','zh'];
+  var NAMES = { en: 'English', pl: 'Polski', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', nl: 'Nederlands', cs: 'Čeština', sk: 'Slovenčina', uk: 'Українська', ru: 'Русский', tr: 'Türkçe', zh: '中文' };
+  var SYSNAME = { en: 'System language', pl: 'Język systemu', de: 'Systemsprache', fr: 'Langue du système', es: 'Idioma del sistema', it: 'Lingua di sistema', pt: 'Idioma do sistema', nl: 'Systeemtaal', cs: 'Jazyk systému', sk: 'Jazyk systému', uk: 'Мова системи', ru: 'Язык системы', tr: 'Sistem dili', zh: '系统语言' };
+  var LANGLABEL = { en: 'Language', pl: 'Język', de: 'Sprache', fr: 'Langue', es: 'Idioma', it: 'Lingua', pt: 'Idioma', nl: 'Taal', cs: 'Jazyk', sk: 'Jazyk', uk: 'Мова', ru: 'Язык', tr: 'Dil', zh: '语言' };
+  var star = function (cx, cy, r, f) { var p = []; for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.4 : r; p.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1)); } return '<polygon fill="' + f + '" points="' + p.join(' ') + '"/>'; };
+  var H = function (a, b, c) { return '<rect width="60" height="14" fill="' + a + '"/><rect y="13" width="60" height="14" fill="' + b + '"/><rect y="26" width="60" height="14" fill="' + c + '"/>'; };
+  var Vt = function (a, b, c) { return '<rect width="21" height="40" fill="' + a + '"/><rect x="20" width="21" height="40" fill="' + b + '"/><rect x="39" width="21" height="40" fill="' + c + '"/>'; };
+  var FLAG = {
+    pl: '<rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#dc143c"/>',
+    en: '<rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="7"/>',
+    de: H('#000', '#d00', '#ffce00'),
+    fr: Vt('#0055a4', '#fff', '#ef4135'),
+    es: '<rect width="60" height="40" fill="#c60b1e"/><rect y="10" width="60" height="20" fill="#ffc400"/>',
+    it: Vt('#009246', '#fff', '#ce2b37'),
+    pt: '<rect width="60" height="40" fill="#ff0000"/><rect width="24" height="40" fill="#006600"/><circle cx="24" cy="20" r="7" fill="#ffd400"/><circle cx="24" cy="20" r="4" fill="#fff"/>',
+    nl: H('#ae1c28', '#fff', '#21468b'),
+    cs: '<rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#d7141a"/><path d="M0 0L34 20L0 40z" fill="#11457e"/>',
+    sk: H('#fff', '#0b4ea2', '#ee1c25') + '<path d="M20 9h12v13c0 5-6 8-6 8s-6-3-6-8z" fill="#ee1c25" stroke="#fff" stroke-width="1.2"/><path d="M26 12v13M22 17h8" stroke="#fff" stroke-width="2.2"/>',
+    uk: '<rect width="60" height="20" fill="#0057b7"/><rect y="20" width="60" height="20" fill="#ffd700"/>',
+    ru: H('#fff', '#0039a6', '#d52b1e'),
+    tr: '<rect width="60" height="40" fill="#e30a17"/><circle cx="27" cy="20" r="10" fill="#fff"/><circle cx="30" cy="20" r="8" fill="#e30a17"/>' + star(38, 20, 5, '#fff'),
+    zh: '<rect width="60" height="40" fill="#de2910"/>' + star(22, 13, 7, '#ffde00') + star(33, 5, 2.2, '#ffde00') + star(37, 11, 2.2, '#ffde00') + star(37, 18, 2.2, '#ffde00') + star(33, 24, 2.2, '#ffde00')
+  };
+  var flagSvg = function (c, px) { return '<svg viewBox="10 0 40 40" width="' + px + '" height="' + px + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + FLAG[c] + '</svg>'; };
+  var globeSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+  var lbtn, pop;
+  function selEl() { var s = document.getElementById('lang') || document.getElementById('langSel'); return s && s.tagName === 'SELECT' ? s : null; }
+  function stored() { var v = null; try { v = localStorage.getItem('paker-lang') || localStorage.getItem('lang'); } catch (e) { /* brak dostępu */ } return v; }
+  function sysCode() { var c = (navigator.language || 'en').slice(0, 2).toLowerCase(); return CODES.indexOf(c) >= 0 ? c : 'en'; }
+  function langBtns() { return Array.prototype.slice.call(document.querySelectorAll('.lang button[data-lang]')); }
+  function avail() { var b = selEl() ? [] : langBtns(); return b.length ? b.map(function (x) { return x.getAttribute('data-lang'); }).filter(function (c) { return CODES.indexOf(c) >= 0; }) : CODES; }
+  function pref() { var s = selEl(); if (s) return s.value || 'system'; var b = langBtns().filter(function (x) { return x.getAttribute('aria-pressed') === 'true'; }); if (b.length) return b[0].getAttribute('data-lang'); return stored() || 'system'; }
+  function resolved() { var v = pref(); if (CODES.indexOf(v) >= 0) return v; var d = (root.lang || '').slice(0, 2).toLowerCase(); return CODES.indexOf(d) >= 0 && v !== 'system' ? d : sysCode(); }
+  function chooseLang(code) {
+    closePop();
+    var s = selEl(), bl = s ? [] : langBtns();
+    if (bl.length) {
+      var av = avail(), tgt = code === 'system' ? (av.indexOf(sysCode()) >= 0 ? sysCode() : av[av.length - 1]) : code;
+      bl.forEach(function (x) { if (x.getAttribute('data-lang') === tgt) x.click(); });
+      setTimeout(updLang, 0); return;
+    }
+    if (s) {
+      var want = code === 'system' ? (Array.prototype.some.call(s.options, function (o) { return o.value === 'system'; }) ? 'system' : sysCode()) : code;
+      s.value = want;
+      if (s.value === want) { s.dispatchEvent(new Event('change', { bubbles: true })); setTimeout(updLang, 0); return; }
+    }
+    try { localStorage.setItem('paker-lang', code); localStorage.setItem('lang', code === 'system' ? sysCode() : code); } catch (e) { /* ignoruj */ }
+    location.reload();
+  }
+  function updLang() {
+    if (!lbtn) return;
+    var c = resolved();
+    lbtn.innerHTML = flagSvg(c, 36);
+    lbtn.title = lbtn.ariaLabel = LANGLABEL[c] + ': ' + (pref() === 'system' || CODES.indexOf(pref()) < 0 ? SYSNAME[c] + ' – ' : '') + NAMES[c];
+  }
+  function closePop() { if (pop) { pop.remove(); pop = null; } document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', onKey, true); }
+  function outside(e) { if (pop && !pop.contains(e.target) && e.target !== lbtn && !lbtn.contains(e.target)) closePop(); }
+  function onKey(e) { if (e.key === 'Escape') { closePop(); lbtn.focus(); } }
+  function openPop() {
+    if (pop) { closePop(); return; }
+    var c = resolved(), cur = pref();
+    pop = document.createElement('div'); pop.id = 'paker-lang-pop'; pop.setAttribute('role', 'listbox');
+    var A = avail(), items = (A === CODES ? [['system', SYSNAME[c], globeSvg]] : []).concat(A.map(function (k) { return [k, NAMES[k], '<span class="pl-f">' + flagSvg(k, 22) + '</span>']; }));
+    items.forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('data-notr', '');
+      if (it[0] === cur || (it[0] === 'system' && CODES.indexOf(cur) < 0)) b.className = 'on';
+      b.innerHTML = (it[0] === 'system' ? '<span class="pl-f pl-g">' + it[2] + '</span>' : it[2]) + '<span>' + it[1] + '</span>';
+      b.addEventListener('click', function () { chooseLang(it[0]); });
+      pop.appendChild(b);
+    });
+    document.body.appendChild(pop);
+    var r = lbtn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = Math.max(4, Math.min(innerWidth - w - 4, r.right - w));
+    var top = r.bottom + 6; if (top + h > innerHeight - 4) top = Math.max(4, r.top - h - 6);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', onKey, true);
+  }
+  function mountLang() {
+    if (!btn || document.getElementById('paker-lang')) return;
+    lbtn = document.createElement('button'); lbtn.id = 'paker-lang'; lbtn.type = 'button'; lbtn.setAttribute('data-notr', '');
+    if (btn.className) lbtn.className = btn.className;
+    btn.parentNode.insertBefore(lbtn, btn);
+    lbtn.addEventListener('click', openPop);
+    root.classList.add('paker-has-lang');
+    langBtns().forEach(function (x) { if (x.parentNode && !selEl()) x.parentNode.style.display = 'none'; });
+    updLang();
+    new MutationObserver(updLang).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    window.addEventListener('storage', updLang);
+  }
+
   /* Gdy strona ma CSP bez 'unsafe-inline', dołącz paker-theme.css; inaczej style wstrzykujemy sami. */
   var css = '#paker-theme{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.8;cursor:pointer}' +
     '#paker-theme:hover{opacity:1;background:rgba(127,127,127,.18)}#paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}' +
-    '#paker-theme.floating{position:fixed;top:8px;right:8px;z-index:30}@media print{#paker-theme{display:none}}';
+    '#paker-theme.floating{position:fixed;top:8px;right:8px;z-index:30}@media print{#paker-theme{display:none}}' +
+    '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-left:8px;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-lang.floating{position:fixed;top:8px;right:52px;z-index:30}.paker-has-lang select#lang,.paker-has-lang select#langSel{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
   if (!document.querySelector('link[href$="paker-theme.css"]')) { var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   apply(get()); /* od razu, żeby nie mignęło złym motywem */
   if (mq) (mq.addEventListener ? mq.addEventListener('change', function () { if (get() === 'system') apply('system'); }) : mq.addListener(function () { if (get() === 'system') apply('system'); }));
