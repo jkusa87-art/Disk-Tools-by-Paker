@@ -558,7 +558,7 @@
     }));
     $('#capStart').onclick = runCap; $('#benchStart').onclick = runBench; $('#slcStart').onclick = runSlc; $('#surfStart').onclick = runSurface;
     $('#repHtml').onclick = () => saveReport('html'); $('#repJson').onclick = () => saveReport('json'); $('#repCsv').onclick = () => saveReport('csv');
-    let f = 0; setInterval(() => { f = (f + 1) % 4; $('#logo').src = `frames/f${f}.png`; }, 450);
+    let f = 0; const SEQ = [0, 1, 2, 3, 4, 3, 2, 1]; setInterval(() => { f = (f + 1) % SEQ.length; $('#logo').src = `frames/f${SEQ[f]}.png`; }, 200);
     window.addEventListener('resize', () => { if (state.live.cap) drawCapLive(); if (state.live.slc) drawSlcLive(); });
   }
 
