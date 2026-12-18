@@ -3,8 +3,7 @@
 // Pokazuje rozmiar bufora SLC (szybkiej strefy), prędkość po jego wyczerpaniu, kolejne stopnie spadku i wahania (throttling).
 // Tego nie robi żaden popularny, darmowy program z graficznym interfejsem.
 
-const fs = require('fs');
-const path = require('path');
+const { TestFiles } = require('./test-files');
 const { alignedBuffer } = require('./pattern');
 
 const now = () => Number(process.hrtime.bigint()) / 1e9;
@@ -79,19 +78,21 @@ async function runFillTest(dir, opts = {}, onProgress = () => {}, ctl = { cancel
   const total = opts.bytes;
   if (!total || total < 64 * MiB) throw new Error('Za mało danych do testu (min. 64 MiB).');
   const chunk = 16 * MiB, syncEvery = opts.syncEvery || 64 * MiB;
-  const file = path.join(dir, 'PAKER_SLC_FILL.tmp');
+  const files = new TestFiles(dir, 'PAKER_SLC_FILL_', opts.identity);
+  const file = 'fill.tmp';
   const buf = alignedBuffer(chunk);
   require('crypto').randomFillSync(buf);
   const samples = [];
   let fh, written = 0, error = null;
   const t0 = now();
   try {
-    fh = await fs.promises.open(file, 'w');
+    fh = await files.open(file);
     let winStart = now(), winBytes = 0, lastReport = 0;
     while (written < total) {
       if (ctl.cancelled) break;
       const len = Math.min(chunk, total - written);
-      try { await fh.write(buf, 0, len, written); }
+      await files.check(file);
+      try { const r = await fh.write(buf, 0, len, written); if (r.bytesWritten !== len) throw Object.assign(new Error('Zapis niepełny'), { code: 'EIO' }); }
       catch (e) { error = { code: e.code || 'ERR', message: String(e.message || e) }; break; }
       written += len; winBytes += len;
       if (winBytes >= syncEvery) {
@@ -103,9 +104,10 @@ async function runFillTest(dir, opts = {}, onProgress = () => {}, ctl = { cancel
         if (t - lastReport > 0.3) { lastReport = t; onProgress({ bytes: written, total, mbps }); }
       }
     }
+    await files.check(file); await fh.datasync();
   } finally {
     if (fh) await fh.close().catch(() => {});
-    await fs.promises.unlink(file).catch(() => {});
+    await files.cleanup();
   }
   const cancelled = !!ctl.cancelled;
   const analysis = analyzeFillCurve(samples);

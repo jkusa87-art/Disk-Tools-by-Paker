@@ -45,7 +45,7 @@ function capacitySection(c, a) {
     <table>${row('Tryb', c.mode === 'full' ? 'pełny (każdy sektor)' : 'szybki (próbkowanie)')}
     ${row('Zadeklarowana pojemność testu', f.bytes(c.size))}
     ${row('Sprawdzone bloki 1 MiB', `${c.testedBlocks} z ${c.totalBlocks}`)}${row('Bloki z błędami', c.badBlockCount)}
-    ${row('Szacunkowy prawdziwy rozmiar', c.realBytes != null ? f.bytes(c.realBytes) + (c.verdict === 'ok' ? '' : (c.wrap && !c.wrap.exact ? ' (górna granica)' : '')) : '—')}
+    ${row(c.scope === 'free-space' ? (c.verdict === 'ok' ? 'Rozmiar badanego obszaru wolnego miejsca' : 'Szacunkowa granica błędów w badanym obszarze') : 'Szacunkowy prawdziwy rozmiar', c.realBytes != null ? f.bytes(c.realBytes) + (c.verdict === 'ok' ? '' : (c.wrap && !c.wrap.exact ? ' (górna granica)' : '')) : '—')}
     ${row('Średnia prędkość zapisu / odczytu', `${num(c.writeMBps)} / ${num(c.readMBps)} MB/s`)}
     ${row('Czas testu', f.duration(c.elapsedSec))}</table>
     ${c.notes && c.notes.length ? `<ul>${c.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`;

@@ -13,11 +13,12 @@ const diskspd = require('../desktop/lib/diskspd');
   assert.ok(/smartctl 7\./.test(version), version);
   console.log(version.trim());
 
-  const file = path.join(os.tmpdir(), 'paker_smoke.tmp');
-  fs.writeFileSync(file, require('crypto').randomBytes(64 * 1024 * 1024));
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'paker_smoke_'));
+  const file = path.join(workspace, 'test.tmp');
+  fs.writeFileSync(file, require('crypto').randomBytes(64 * 1024 * 1024), {flag:'wx'});
   try {
     const r = await diskspd.runTests(path.join(dir, 'diskspd.exe'), file, 1, { cancelled: false }, () => {});
     console.log(r);
     for (const t of diskspd.TESTS) assert.ok(r[t.key].readMBps > 0 && r[t.key].writeMBps > 0 && r[t.key].readIops > 0, t.key);
-  } finally { fs.unlinkSync(file); }
+  } finally { fs.unlinkSync(file); fs.rmdirSync(workspace); }
 })().catch((e) => { console.error(e); process.exit(1); });

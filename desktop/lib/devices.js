@@ -4,7 +4,7 @@
 // - SimDevice: symulacja prawdziwych i fałszywych nośników (testy automatyczne i tryb demo).
 
 const fs = require('fs');
-const path = require('path');
+const { TestFiles } = require('./test-files');
 const { SECTOR } = require('./pattern');
 
 class SimDevice {
@@ -76,22 +76,29 @@ class FsDevice {
     this.prealloc = !!o.prealloc;
     this.handles = new Map();
     this.created = new Set();
+    this.workspace = new TestFiles(o.dir, this.prefix, o.identity);
+    this.scope = 'free-space';
   }
-  _name(i) { return path.join(this.dir, `${this.prefix}${String(i).padStart(5, '0')}.tmp`); }
+  _name(i) { return `segment_${String(i).padStart(5, '0')}.tmp`; }
   async _fh(i) {
     let fh = this.handles.get(i);
-    if (fh) return fh;
     const name = this._name(i);
+    if (fh) { await this.workspace.check(name); return fh; }
     const exists = this.created.has(i);
-    fh = await fs.promises.open(name, exists ? 'r+' : 'w+');
-    if (!exists) {
-      this.created.add(i);
-      if (this.prealloc) {
-        const len = Math.min(this.segSize, this.size - i * this.segSize);
-        await fh.truncate(len);
+    fh = await this.workspace.open(name);
+    this.created.add(i);
+    this.handles.set(i, fh);
+    if (!exists && this.prealloc) {
+      const len = Math.min(this.segSize, this.size - i * this.segSize);
+      try { await fh.truncate(len); }
+      catch (e) {
+        this.handles.delete(i); this.created.delete(i);
+        await fh.close().catch(() => {});
+        // Nie nadpisuj pierwotnego błędu rezerwacji błędem sprzątania.
+        await this.workspace.remove(name).catch(() => {});
+        throw e;
       }
     }
-    this.handles.set(i, fh);
     return fh;
   }
   /**
@@ -99,12 +106,13 @@ class FsDevice {
    * żeby próbki w trybie szybkim trafiły fizycznie w różne miejsca nośnika, a nie tylko na jego początek.
    * Zwraca liczbę zarezerwowanych bajtów; gdy zabraknie miejsca, skraca urządzenie.
    */
-  async prepare(onProgress) {
+  async prepare(onProgress, ctl = {}) {
     const n = Math.ceil(this.size / this.segSize);
     let last = 0;
     for (let i = 0; i < n; i++) {
+      if (ctl.cancelled) break;
       try { await this._fh(i); }
-      catch (e) { this.size = i * this.segSize; break; }
+      catch (e) { if (!['ENOSPC', 'EDQUOT'].includes(e.code)) throw e; this.size = i * this.segSize; break; }
       if (Date.now() - last > 300) { last = Date.now(); onProgress && onProgress({ phase: 'prepare', done: i + 1, total: n }); }
     }
     return this.size;
@@ -117,18 +125,18 @@ class FsDevice {
   }
   async read(offset, length) {
     const i = Math.floor(offset / this.segSize);
-    if (!this.created.has(i)) return Buffer.alloc(length);
+    if (!this.created.has(i)) throw Object.assign(new Error('Brak pliku testowego'), { code: 'DEVICE_CHANGED' });
     const fh = await this._fh(i);
     const out = Buffer.allocUnsafeSlow(length);
     let got = 0;
     while (got < length) {
       const { bytesRead } = await fh.read(out, got, length - got, offset - i * this.segSize + got);
-      if (bytesRead === 0) { out.fill(0, got); break; }
+      if (bytesRead === 0) throw Object.assign(new Error('Odczyt niepełny'), { code: 'EIO' });
       got += bytesRead;
     }
     return out;
   }
-  async flush() { for (const fh of this.handles.values()) { try { await fh.sync(); } catch { /* ignoruj */ } } }
+  async flush() { for (const [i, fh] of this.handles) { await this.workspace.check(this._name(i)); await fh.sync(); } }
   async reopen() { await this.flush(); await this.close(); }
   async close() {
     for (const fh of this.handles.values()) { try { await fh.close(); } catch { /* ignoruj */ } }
@@ -136,7 +144,7 @@ class FsDevice {
   }
   async cleanup() {
     await this.close();
-    for (const i of this.created) { try { await fs.promises.unlink(this._name(i)); } catch { /* ignoruj */ } }
+    await this.workspace.cleanup();
     this.created.clear();
   }
 }
