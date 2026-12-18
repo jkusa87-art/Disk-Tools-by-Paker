@@ -1,7 +1,7 @@
 {
   "name": "disk-tools-by-paker",
   "productName": "Disk Tools by Paker",
-  "version": "0.2.21",
+  "version": "0.2.22",
   "description": "Disk Tools by Paker – sprawdzi każdy dysk",
   "author": "jkusa87-art",
   "license": "GPL-3.0",
@@ -9,7 +9,7 @@
   "homepage": "https://jkusa87-art.github.io/",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test.js",
+    "test": "node test/test.js && node test/safety.js",
     "dist:win": "electron-builder --win dir --publish never",
     "dist:linux": "electron-builder --linux AppImage --publish never"
   },

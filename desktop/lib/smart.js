@@ -69,7 +69,7 @@ function parseSmartctl(j) {
   if (j.rotation_rate != null) s.rotationRpm = j.rotation_rate;
 
   const table = j.ata_smart_attributes && j.ata_smart_attributes.table;
-  if (Array.isArray(table)) {
+  if (Array.isArray(table) && table.length) {
     s.available = true;
     for (const a of table) {
       s.attributes.push({
@@ -82,8 +82,8 @@ function parseSmartctl(j) {
     fillFromAttributes(s);
   }
   const n = j.nvme_smart_health_information_log;
-  if (n) {
-    s.available = true;
+  if (n && typeof n === 'object') {
+    if (['critical_warning', 'available_spare', 'percentage_used', 'media_errors', 'temperature'].some(k => Number.isFinite(n[k]))) s.available = true;
     s.nvme = {
       criticalWarning: n.critical_warning, temperatureC: n.temperature, availableSpare: n.available_spare,
       spareThreshold: n.available_spare_threshold, percentUsed: n.percentage_used,
@@ -254,8 +254,13 @@ function interpret(d) {
   if (s.powerOnHours != null && d.mediaType === 'HDD' && s.powerOnHours > 40000) {
     add('info', 'Dysk jest bardzo wyeksploatowany', `Ponad ${Math.round(s.powerOnHours / 8760 * 10) / 10} roku pracy – statystycznie rośnie ryzyko awarii. Trzymaj kopię zapasową.`);
   }
-  out.status = worst;
-  out.score = Math.max(0, Math.min(100, score));
+  const healthEvidence = typeof s.passed === 'boolean' || Number.isFinite(s.lifeLeftPct) ||
+    Number.isFinite(s.reallocated) || Number.isFinite(s.pending) ||
+    (n && [n.criticalWarning, n.availableSpare, n.percentUsed, n.mediaErrors].some(Number.isFinite)) ||
+    (s.attributes || []).some(a => Number.isFinite(a.raw) && [5, 187, 197, 198, 10].includes(a.id));
+  out.status = !healthEvidence && worst === 'good' ? 'unknown' : worst;
+  out.score = out.status === 'unknown' ? null : Math.max(0, Math.min(100, score));
+  if (out.status === 'unknown') add('info', 'Niepełne dane o stanie dysku', 'Dostępne liczniki nie wystarczają do oceny zdrowia nośnika.');
   // Stały zestaw czterech wierszy dla każdego dysku z SMART, zawsze w tej samej kolejności
   const has = (k) => out.findings.some((f) => f.key === k);
   if (!has('smart')) add('info', 'Samoocena SMART: brak danych', 'Dysk nie podaje ogólnej oceny.', 'smart');

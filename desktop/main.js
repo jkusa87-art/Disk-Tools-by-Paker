@@ -7,6 +7,7 @@ const { spawn } = require('child_process');
 
 const drivesLib = require('./lib/drives');
 const { FsDevice, freeSpace } = require('./lib/devices');
+const { captureDirectory, assertDirectory } = require('./lib/test-files');
 const capacity = require('./lib/capacity');
 const bench = require('./lib/bench');
 const slc = require('./lib/slc');
@@ -50,23 +51,21 @@ async function runJob(kind, fn) {
   }
 }
 
-async function isSystemVolume(dir) {
-  try {
-    if (process.platform === 'win32') {
-      const root = path.parse(path.resolve(dir)).root.toUpperCase();
-      return root.startsWith((process.env.SystemDrive || 'C:').toUpperCase());
-    }
-    return fs.statSync(dir).dev === fs.statSync('/').dev;
-  } catch { return false; }
+async function isSystemVolume(identity) {
+  // Niepewność oznacza blokadę, nie pozwolenie na zapełnienie dysku systemowego.
+  await assertDirectory(identity);
+  const win32 = process.platform === 'win32';
+  const root = win32 ? (process.env.SystemDrive || '') : '/';
+  if (win32 && !/^[a-z]:$/i.test(root)) throw new Error('Nie można ustalić dysku systemowego.');
+  const system = await captureDirectory(win32 ? root + '\\' : root);
+  return identity.dev === system.dev ||
+    (win32 && path.parse(identity.path).root.toUpperCase() === path.parse(system.path).root.toUpperCase());
 }
 
 async function checkDir(dir) {
-  if (!dir) throw new Error('Wybierz wolumin albo folder do testu.');
-  const st = await fs.promises.stat(dir).catch(() => null);
-  if (!st || !st.isDirectory()) throw new Error('Wskazany folder nie istnieje.');
-  const probe = path.join(dir, `.paker_probe_${process.pid}`);
-  try { await fs.promises.writeFile(probe, 'x'); await fs.promises.unlink(probe); }
-  catch { throw new Error('Nie można zapisywać w tym miejscu (brak uprawnień lub nośnik tylko do odczytu).'); }
+  const identity = await captureDirectory(dir);
+  await fs.promises.access(identity.path, fs.constants.W_OK);
+  return identity;
 }
 
 // ───────── IPC ─────────
@@ -90,27 +89,37 @@ ipcMain.handle('dir:pick', async () => {
 });
 
 ipcMain.handle('dir:info', async (_e, dir) => {
-  const fsi = await freeSpace(dir);
-  return { ...fsi, system: await isSystemVolume(dir) };
+  const identity = await captureDirectory(dir);
+  const fsi = await freeSpace(identity.path);
+  return { ...fsi, system: await isSystemVolume(identity) };
 });
 
 ipcMain.handle('job:cancel', () => { if (job) job.ctl.cancelled = true; return !!job; });
 
 ipcMain.handle('cap:run', (_e, o) => runJob('cap', async (ctl, progress) => {
-  await checkDir(o.dir);
-  if (await isSystemVolume(o.dir)) throw new Error('Test pojemności wypełnia całe wolne miejsce, więc nie wolno go uruchamiać na dysku systemowym. Wybierz pendrive, kartę lub dysk zewnętrzny.');
-  const { free } = await freeSpace(o.dir);
+  const identity = await checkDir(o.dir);
+  if (await isSystemVolume(identity)) throw new Error('Test pojemności wypełnia całe wolne miejsce, więc nie wolno go uruchamiać na dysku systemowym. Wybierz pendrive, kartę lub dysk zewnętrzny.');
+  const answer = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Anuluj', 'Rozpocznij test'], defaultId: 0, cancelId: 0,
+    title: 'Potwierdź test pojemności', message: 'Test zapisuje dane w wolnym miejscu wybranego nośnika.',
+    detail: `${identity.path}\nNa wadliwym lub fałszywym nośniku istniejące pliki mogą zostać uszkodzone. Przed testem wykonaj kopię danych.`
+  });
+  if (answer.response !== 1 || ctl.cancelled) return { cancelled: true };
+  await assertDirectory(identity);
+  if (await isSystemVolume(identity)) throw new Error('Dysk systemowy jest zablokowany.');
+  const { free, total: volumeTotal } = await freeSpace(identity.path);
   const margin = Math.max(8 * MiB, Math.floor(free * 0.004));      // zapas na metadane systemu plików
   const size = Math.floor((free - margin) / MiB) * MiB;
   if (size < 16 * MiB) throw new Error('Za mało wolnego miejsca na nośniku (potrzeba ≥ 16 MiB).');
-  const dev = new FsDevice({ dir: o.dir, size, prealloc: o.mode === 'quick' });
+  const dev = new FsDevice({ dir: identity.path, identity, size, prealloc: o.mode === 'quick' });
   let result, stability = null;
   try {
     result = await capacity.runCapacityTest(dev, { mode: o.mode }, (p) => progress({ stage: 'pojemność', ...p }), ctl);
     if (result.cancelled) return { cancelled: true };
-    if (o.stability) {
+    if (o.stability && result.verdict === 'ok') {
       await dev.cleanup();
-      const sdev = new FsDevice({ dir: o.dir, size: Math.min(size, 512 * MiB), prealloc: false });
+      await assertDirectory(identity);
+      const sdev = new FsDevice({ dir: identity.path, identity, size: Math.min(size, 512 * MiB), prealloc: false });
       try { stability = await capacity.runStabilityTest(sdev, { passes: 3, regionBlocks: Math.min(256, Math.floor(size / MiB)) }, (p) => progress({ stage: 'stabilność', ...p }), ctl); }
       finally { await sdev.cleanup(); }
       if (stability.cancelled) stability = null;
@@ -118,26 +127,35 @@ ipcMain.handle('cap:run', (_e, o) => runJob('cap', async (ctl, progress) => {
   } finally { await dev.cleanup(); }
   const drive = state.drives.find((d) => d.id === o.driveId) || null;
   const declaredBytes = o.declaredGB ? Number(String(o.declaredGB).replace(',', '.')) * 1e9 : null;
-  const volumeTotal = (await freeSpace(o.dir)).total;
+  await assertDirectory(identity);
   const assessment = assess({ capacity: result, stability, usb: drive && drive.usbId, declaredBytes: declaredBytes || null, volumeBytes: volumeTotal });
   return { result, stability, assessment };
 }));
 
 ipcMain.handle('bench:run', (_e, o) => runJob('bench', async (ctl, progress) => {
-  await checkDir(o.dir);
-  const { free } = await freeSpace(o.dir);
+  const identity = await checkDir(o.dir);
+  const { free } = await freeSpace(identity.path);
   const need = ({ quick: 300, normal: 1100, long: 4200 }[o.profile] || 1100) * MiB;
   if (free < need) throw new Error(`Za mało wolnego miejsca: profil wymaga około ${Math.ceil(need / MiB)} MiB, jest ${Math.floor(free / MiB)} MiB.`);
-  const r = await bench.runBenchmark(o.dir, { profile: o.profile }, progress, ctl);
+  const r = await bench.runBenchmark(identity.path, { profile: o.profile, identity }, progress, ctl);
   return r;
 }));
 
 ipcMain.handle('slc:run', (_e, o) => runJob('slc', async (ctl, progress) => {
-  await checkDir(o.dir);
-  const { free } = await freeSpace(o.dir);
-  const bytes = Math.min(o.gib ? o.gib * GiB : free, Math.floor(free * 0.92));
+  const identity = await checkDir(o.dir);
+  const { free } = await freeSpace(identity.path);
+  const bytes = Math.floor(Math.min(o.gib ? Number(o.gib) * GiB : free, Math.floor(free * 0.92)));
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error('Nieprawidłowy rozmiar testu.');
+  const answer = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Anuluj', 'Rozpocznij test'], defaultId: 0, cancelId: 0,
+    title: 'Potwierdź test wypełnienia', message: 'Test zapisuje dużą ilość danych na wybranym nośniku.',
+    detail: `${identity.path}\nDo zapisu: około ${(bytes / GiB).toFixed(2)} GiB. Przed testem wykonaj kopię danych.`
+  });
+  if (answer.response !== 1 || ctl.cancelled) return { cancelled: true };
+  await assertDirectory(identity);
+  if ((await freeSpace(identity.path)).free < bytes) throw new Error('Wolne miejsce zmniejszyło się. Wybierz mniejszy test.');
   if (bytes < 256 * MiB) throw new Error('Za mało wolnego miejsca na ten test.');
-  return slc.runFillTest(o.dir, { bytes }, progress, ctl);
+  return slc.runFillTest(identity.path, { bytes, identity }, progress, ctl);
 }));
 
 ipcMain.handle('surface:run', (_e, o) => runJob('surface', async (ctl, progress) => {

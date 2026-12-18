@@ -88,6 +88,11 @@ function analyze(results, o) {
     statusCounts, badRanges: mergeRanges(badBlocks).slice(0, 200),
     verdict: 'ok', realBytes: null, realRange: null, wrap: null, notes: []
   };
+  if (!results.length || results.some((r) => r.error)) {
+    res.verdict = 'incomplete';
+    res.notes.push('Brak pełnych danych odczytu (błąd wejścia/wyjścia lub brak próbek). Nie można wiarygodnie ocenić pojemności.');
+    return res;
+  }
   if (!badBlocks.length) { res.realBytes = size; return res; }
 
   // 1) zawijanie adresów: różnice „oczekiwany − zwrócony” numer sektora są wielokrotnościami rzeczywistej pojemności,
@@ -141,6 +146,7 @@ async function writeVerify(device, plan, seed, ctl, onProgress, labelPhase) {
     try {
       await device.write(b * BLOCK, buf);
     } catch (e) {
+      if (e.code === 'DEVICE_CHANGED') throw e;
       writeError = { block: b, code: e.code || 'ERR', message: String((e && e.message) || e) };
       break;
     }
@@ -164,7 +170,7 @@ async function verifyBlocks(device, order, seed, ctl, onProgress) {
     const b = order[i];
     const t = now();
     let data = null, err = null;
-    try { data = await device.read(b * BLOCK, BLOCK); } catch (e) { err = e; }
+    try { data = await device.read(b * BLOCK, BLOCK); } catch (e) { if (e.code === 'DEVICE_CHANGED') throw e; err = e; }
     readSpeeds.push(BLOCK / (now() - t));
     const r = { block: b, bad: 0, statuses: {}, diffs: {}, error: err ? String(err.message || err) : null };
     if (err) { r.bad = SPB; r.statuses.error = SPB; }
@@ -202,11 +208,11 @@ async function runCapacityTest(device, opts = {}, onProgress = () => {}, ctl = {
   if (totalBlocks < 1) throw new Error('Za mało miejsca do testu (potrzeba co najmniej 1 MiB).');
   const t0 = now();
   if (mode === 'quick' && typeof device.prepare === 'function') {
-    await device.prepare((p) => onProgress({ ...p, phase: 'prepare' }));
+    await device.prepare((p) => onProgress({ ...p, phase: 'prepare' }), ctl);
     if (ctl.cancelled) return { cancelled: true };
   }
   const totalBlocksEff = Math.floor(device.size / BLOCK);
-  const plan = planBlocks(totalBlocksEff, mode, seed, device.segSize ? Math.max(1, Math.floor(device.segSize / BLOCK)) : 1);
+  const plan = totalBlocksEff > 0 ? planBlocks(totalBlocksEff, mode, seed, device.segSize ? Math.max(1, Math.floor(device.segSize / BLOCK)) : 1) : [];
   const w = await writeVerify(device, plan, seed, ctl, onProgress);
   if (w.cancelled) return { cancelled: true };
 
@@ -221,11 +227,18 @@ async function runCapacityTest(device, opts = {}, onProgress = () => {}, ctl = {
   if (v.cancelled) return { cancelled: true };
 
   const res = analyze(v.results, { totalBlocks: totalBlocksEff, size: device.size, mode });
+  res.scope = device.scope || 'device';
+  res.requestedBlocks = totalBlocks;
+  if (totalBlocksEff < totalBlocks) {
+    res.notes.push('Nie udało się zarezerwować całego planowanego obszaru. Wynik niepełny.');
+    res.verdict = 'incomplete'; res.realBytes = null; res.realRange = null;
+  }
   res.notes.unshift(...notes);
   if (w.writeError) {
     res.writeError = w.writeError;
-    if (res.verdict === 'ok') res.verdict = 'incomplete';
+    res.verdict = 'incomplete'; res.realBytes = null; res.realRange = null;
   }
+  if (res.verdict === 'incomplete') { res.wrap = null; res.realBytes = null; }
   res.seed = seed;
   res.elapsedSec = now() - t0;
   res.writeMBps = median(w.writeSpeeds) / 1e6;
@@ -266,7 +279,7 @@ async function runStabilityTest(device, opts = {}, onProgress = () => {}, ctl = 
       if (ctl.cancelled) return { cancelled: true };
       if (fixed) fixed.copy(buf); else fillBlock(buf, seed, b * SPB, SPB);
       const t = now();
-      try { await device.write(b * BLOCK, buf); } catch { errs++; continue; }
+      try { await device.write(b * BLOCK, buf); } catch (e) { if (e.code === 'DEVICE_CHANGED') throw e; errs++; continue; }
       ws.push(BLOCK / (now() - t));
       onProgress({ phase: 'write', pass: p + 1, passes, done: b + 1, total: regionBlocks, kind });
     }
@@ -277,7 +290,7 @@ async function runStabilityTest(device, opts = {}, onProgress = () => {}, ctl = 
       const b = order[i];
       const t = now();
       let data;
-      try { data = await device.read(b * BLOCK, BLOCK); } catch { errs++; continue; }
+      try { data = await device.read(b * BLOCK, BLOCK); } catch (e) { if (e.code === 'DEVICE_CHANGED') throw e; errs++; continue; }
       rs.push(BLOCK / (now() - t));
       if (fixed) { if (data.compare(fixed) !== 0) mism++; }
       else for (let s = 0; s < SPB; s++) { if (checkSector(data, s * SECTOR, seed, b * SPB + s).status !== 'ok') { mism++; break; } }
