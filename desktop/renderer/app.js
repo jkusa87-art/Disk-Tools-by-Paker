@@ -403,10 +403,10 @@
     $('#capResult').innerHTML = `
       <div class="panel"><div class="verdict ${cls}">${esc(a.title)}</div>
         <ul class="findings">${a.reasons.map((t) => `<li class="${cls}">${esc(t)}</li>`).join('')}</ul>
-        <p class="note">Pewność oceny: ${esc(a.confidence)}${c.mode !== 'full' && a.verdict === 'genuine' ? '. Tryb szybki nie jest dowodem: przy zakupie lub reklamacji wykonaj test pełny.' : ''}</p>
+        <p class="note">Pewność oceny: ${esc(a.confidence)}${c.mode !== 'full' && a.verdict === 'genuine' ? '. Tryb szybki nie jest dowodem pojemności całego nośnika; pełny test sprawdzi wolne miejsce.' : ''}</p>
       </div>
       <div class="panel"><h3>Mapa pojemności</h3>${bar}
-        <div class="capleg"><span>0</span><span>${real != null && c.verdict !== 'ok' ? `prawdziwa pamięć ≈ ${fb(real)}${c.wrap && !c.wrap.exact ? ' (górna granica)' : ''}` : 'cała pojemność w porządku'}</span><span>${fb(c.size)}</span></div>
+        <div class="capleg"><span>0</span><span>${real != null && c.verdict !== 'ok' ? `szacunek granicy błędów ≈ ${fb(real)}${c.wrap && !c.wrap.exact ? ' (górna granica)' : ''}` : c.verdict === 'ok' ? 'sprawdzony obszar bez błędów' : 'brak pełnej oceny'}</span><span>${fb(c.size)}</span></div>
         <div class="grid"><div class="card"><div class="k">Sprawdzone bloki</div><div class="v">${c.testedBlocks} <small>z ${c.totalBlocks}</small></div></div>
         <div class="card"><div class="k">Bloki z błędami</div><div class="v">${c.badBlockCount}</div></div>
         <div class="card two"><div class="k">Prędkość (zapis / odczyt)</div><div class="v"><div>${fn(c.writeMBps)}<small>MB/s</small></div><div>${fn(c.readMBps)}<small>MB/s</small></div></div></div>

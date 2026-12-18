@@ -48,14 +48,17 @@ const TESTS = [
   { key: 'rnd4kQ1', label: 'RND4K Q1T1', block: '4K', depth: 1, random: true }
 ];
 
-async function runTests(exe, file, seconds, ctl, onProgress) {
+async function runTests(exe, file, seconds, ctl, onProgress, check = async () => {}) {
   const out = {};
   for (let i = 0; i < TESTS.length; i++) {
     const t = TESTS[i];
     onProgress({ test: t.label, phase: 'odczyt', step: i, steps: TESTS.length + 1, frac: 0 });
+    await check();
     const r = await run(exe, args(file, t, false, seconds), ctl);
     onProgress({ test: t.label, phase: 'zapis', step: i, steps: TESTS.length + 1, frac: 0.5 });
+    await check();
     const w = await run(exe, args(file, t, true, seconds), ctl);
+    await check();
     out[t.key] = {
       readMBps: r.readMBps, readIops: r.readIops, readLatencyUs: r.readLatencyUs,
       writeMBps: w.writeMBps, writeIops: w.writeIops, writeLatencyUs: w.writeLatencyUs

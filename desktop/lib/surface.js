@@ -34,7 +34,7 @@ async function scanSurface(readAt, size, opts = {}, onProgress = () => {}, ctl =
     if (ctl.cancelled) break;
     const t = now();
     let ok = true;
-    try { await readAt(b * block, buf); } catch (e) { ok = false; if (errors.length < 200) errors.push({ offset: b * block, message: String(e.code || e.message || e) }); }
+    try { if (await readAt(b * block, buf) !== block) throw Object.assign(new Error('Odczyt niepełny'), {code:'EIO'}); } catch (e) { ok = false; if (errors.length < 200) errors.push({ offset: b * block, message: String(e.code || e.message || e) }); }
     const ms = (now() - t) * 1000;
     const cell = cells[Math.min(nCells - 1, Math.floor((b / total) * nCells))];
     cell.n++;
@@ -87,8 +87,9 @@ async function openDevice(devicePath) {
 
 function verdictFor(r) {
   if (r.errorCount > 0) return { level: 'bad', text: `Nieczytelne bloki: ${r.errorCount}. Powierzchnia jest uszkodzona: skopiuj dane i wymień dysk.` };
+  if (r.cancelled || !r.blocksRead) return { level: 'warn', text: 'Skan niepełny – nie można ocenić całej powierzchni.' };
   if (r.slowBlocks > Math.max(2, r.blocksRead * 0.002)) return { level: 'warn', text: `Bardzo wolne bloki (powyżej 50 ms): ${r.slowBlocks}. Dysk ma słabe sektory lub zbliża się awaria.` };
-  return { level: 'good', text: 'Cała skanowana powierzchnia czytelna, bez wolnych bloków.' };
+  return { level: 'good', text: r.stride > 1 ? 'Próbkowane bloki czytelne, bez wolnych bloków. Nie sprawdzono całej powierzchni.' : 'Cała skanowana powierzchnia czytelna, bez wolnych bloków.' };
 }
 
 module.exports = { scanSurface, openDevice, deviceCandidates, verdictFor, THRESH };
