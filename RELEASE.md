@@ -1,0 +1,5 @@
+- Unikalne katalogi i bezpieczne tworzenie plików testowych; istniejące pliki nie są nadpisywane.
+- Weryfikacja tożsamości nośnika i plików, przerwanie przy podmianie.
+- Potwierdzenie testów pojemności i wypełnienia; niepełne wyniki nie potwierdzają pojemności.
+- Brak danych SMART nie oznacza dobrego stanu dysku.
+- Skan powierzchni rozpoznaje niepełne odczyty; testy CI pracują na obrazach i plikach tymczasowych.
