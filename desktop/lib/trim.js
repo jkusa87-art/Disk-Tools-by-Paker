@@ -109,10 +109,11 @@ async function diagnose(target,{platform=process.platform,runner=runNative,linux
 }
 // No modifying command is issued on a stale/unknown target or without confirmation.
 // Run native inspection again after the user has accepted the precisely identified volume.
-async function optimize(target,before,confirmed,{platform=process.platform,runner=runNative,linux={}}={}) {
-  if(!confirmed) return {cancelled:true};
+async function optimize(target,before,confirmed,{platform=process.platform,runner=runNative,linux={},isCancelled=()=>false}={}) {
+  if(!confirmed||isCancelled()) return {cancelled:true};
   if(!before?.eligible||!before.identity) throw new Error('NOT_ELIGIBLE');
   const fresh=await diagnose(target,{platform,runner,linux});
+  if(isCancelled()) return {cancelled:true};
   if(!fresh.eligible||!sameIdentity(before.identity,fresh.identity)) throw new Error('VOLUME_CHANGED');
   if(platform==='win32') {
     const r=await windowsQuery(target.volume.mount[0].toUpperCase(),'run',fresh.identity,runner);

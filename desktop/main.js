@@ -107,7 +107,7 @@ ipcMain.handle('trim:run', (_e,o) => runJob('trim',async ctl => {
     message:labels.message,detail:current.volume.mount+' · '+current.drive.model+'\n'+labels.detail,
     buttons:[labels.cancel,labels.confirm],defaultId:0,cancelId:0,noLink:true});
   if(result.response!==1||ctl.cancelled||Date.now()>snapshot.until) return {cancelled:true};
-  return trim.optimize(current,snapshot.result,true);
+  return trim.optimize(current,snapshot.result,true,{isCancelled:()=>ctl.cancelled||!win||win.isDestroyed()});
 }));
 
 ipcMain.handle('dir:pick', async () => {
