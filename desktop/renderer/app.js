@@ -132,6 +132,7 @@
 
   function onSelect() {
     fillVolSelects();
+    fillTrimSelect();
     const d = cur();
     $('#surfDrive').textContent = d ? `${d.model} (${fsi(d.sizeBytes)})` : '—';
     if (d) loadSmart(); else $('#infoBody').innerHTML = '<div class="empty">Wybierz dysk z listy po lewej.</div>';
@@ -317,14 +318,60 @@
     } catch { info.textContent = ''; }
   }
 
+  // TRIM does not accept a custom folder or a default-selected volume.
+  let trimSnapshot=null,trimReading=false,trimEpoch=0;
+  function resetTrim() {
+    trimEpoch++; trimSnapshot=null; $('#trimStart').disabled=true; $('#trimResult').textContent='';
+  }
+  function fillTrimSelect() {
+    const d=cur(), sel=$('#trimVol');
+    sel.innerHTML='<option value="">Wybierz wolumin</option>'+((d?.volumes||[]).map(v=>'<option value="'+esc(v.mount)+'">'+esc(v.mount+' '+(v.label||'')+' '+(v.fs||''))+'</option>').join(''));
+    resetTrim();
+  }
+  const trimStatus = s => ({supported:'Obsługiwany',unsupported:'Nieobsługiwany',enabled:'Włączone',disabled:'Wyłączone'}[s]||'Nieznany');
+  function trimRender(r) {
+    const row=(k,v)=>'<div class="card"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>';
+    const d=curFull(), key=state.platform==='linux'?'Ciągły discard':'TRIM w systemie';
+    $('#trimResult').innerHTML='<div class="grid">'+row('Wsparcie TRIM',trimStatus(r.support))+row(key,trimStatus(r.system))+
+      (state.platform==='linux'?row('Harmonogram fstrim.timer',trimStatus(r.timer)):'')+
+      row('Wolne miejsce',fb(r.free))+row('Interfejs',r.bus||d?.busType||'—')+
+      row('Temperatura',d?.smart?.temperatureC!=null?fn(d.smart.temperatureC)+' °C':'—')+
+      row('SMART',d?.smartInfo?.status||'—')+'</div>'+
+      (r.eligible?'':'<p class="note">Optymalizacja niedostępna: uprawnienia, stan nośnika lub zgodność woluminu nie zostały potwierdzone.</p>');
+  }
+  async function checkTrim() {
+    const d=cur(),mount=$('#trimVol').value;
+    if(!d||!mount||trimReading||state.running)return;
+    resetTrim();const epoch=trimEpoch;
+    trimReading=true;$('#trimCheck').disabled=true;
+    try {
+      const r=await window.paker.inspectTrim({driveId:d.id,mount});
+      if(epoch!==trimEpoch||cur()?.id!==d.id||$('#trimVol').value!==mount)return;
+      trimSnapshot={driveId:d.id,mount,token:r.token,eligible:r.eligible};
+      trimRender(r);$('#trimStart').disabled=!r.eligible||!!state.running;
+    } catch { if(epoch===trimEpoch)$('#trimResult').textContent='Nie udało się potwierdzić stanu TRIM.'; }
+    finally {trimReading=false;$('#trimCheck').disabled=!!state.running;}
+  }
+  async function runTrim() {
+    const s=trimSnapshot;
+    if(!s?.eligible||state.running||trimReading||s.driveId!==cur()?.id||s.mount!==$('#trimVol').value)return;
+    trimSnapshot=null;
+    await guard('trim',async()=>{
+      const r=await window.paker.runTrim({...s,lang:window.PakerI18n?.lang});
+      $('#trimResult').textContent=r.cancelled?'Anulowano.':r.completed?'System zakończył optymalizację TRIM. Nie potwierdza to wzrostu prędkości.':'Nie udało się potwierdzić stanu TRIM.';
+    },$('#trimResult'));
+  }
+
   // ───────── zadania: pasek i postęp ─────────
   function setRunning(kind) {
     state.running = kind;
     ['capStart', 'benchStart', 'slcStart', 'surfStart'].forEach((id) => { $('#' + id).disabled = !!kind; });
+    $('#trimCheck').disabled=!!kind||trimReading; $('#trimStart').disabled=!!kind||!trimSnapshot?.eligible;
+    $('#trimVol').disabled=!!kind; $('#btnRefresh').disabled=!!kind; $('#jobStop').hidden=kind==='trim';
     $('#job').hidden = !kind;
     if (!kind) $('#jobBar').style.width = '0';
   }
-  const JOB_NAMES = { cap: 'Test pojemności', bench: 'Pomiar prędkości', slc: 'Test wypełnienia', surface: 'Skan powierzchni' };
+  const JOB_NAMES = { cap: 'Test pojemności', bench: 'Pomiar prędkości', slc: 'Test wypełnienia', surface: 'Skan powierzchni', trim: 'TRIM SSD' };
 
   function jobUi(title, text, frac) {
     $('#jobTitle').textContent = title; $('#jobText').textContent = text || '';
@@ -542,7 +589,7 @@
       $$('.tab').forEach((t) => { t.hidden = t.id !== 'tab-' + b.dataset.tab; });
       if (b.dataset.tab === 'report') updateReport();
     });
-    $('#driveList').addEventListener('click', (e) => { const el = e.target.closest('.drive'); if (!el) return; state.sel = el.dataset.id; renderDriveList(); onSelect(); });
+    $('#driveList').addEventListener('click', (e) => { const el = e.target.closest('.drive'); if (!el || state.running) return; state.sel = el.dataset.id; renderDriveList(); onSelect(); });
     $('#banner').addEventListener('click', async (e) => {
       const a = e.target.dataset.act;
       if (a === 'admin') { const r = await window.paker.relaunchAdmin(); if (!r.ok) alert(r.message); }
@@ -557,6 +604,7 @@
       fillVolSelects(); $('#' + b.dataset.for).value = p; showVolInfo($('#' + b.dataset.for));
     }));
     $('#capStart').onclick = runCap; $('#benchStart').onclick = runBench; $('#slcStart').onclick = runSlc; $('#surfStart').onclick = runSurface;
+    $('#trimVol').onchange=resetTrim; $('#trimCheck').onclick=checkTrim; $('#trimStart').onclick=runTrim;
     $('#repHtml').onclick = () => saveReport('html'); $('#repJson').onclick = () => saveReport('json'); $('#repCsv').onclick = () => saveReport('csv');
     let f = 0; const SEQ = [0, 1, 2, 3, 4, 3, 2, 1]; setInterval(() => { f = (f + 1) % SEQ.length; $('#logo').src = `frames/f${SEQ[f]}.png`; }, 200);
     window.addEventListener('resize', () => { if (state.live.cap) drawCapLive(); if (state.live.slc) drawSlcLive(); });

@@ -40,6 +40,7 @@
         <button data-tab="cap">Pendrive i karty</button>
         <button data-tab="bench">Prędkość</button>
         <button data-tab="slc">Bufor SLC</button>
+        <button data-tab="trim">TRIM SSD</button>
         <button data-tab="surface">Skan powierzchni</button>
         <button data-tab="report">Raport</button>
       </nav>
@@ -134,6 +135,20 @@
           <h3>Prędkość zapisu <small>(MB/s w funkcji zapisanych GiB)</small></h3>
           <canvas id="slcChart" width="1000" height="220"></canvas>
           <p id="slcText" class="verdict-line"></p>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-trim" hidden>
+        <div class="panel">
+          <h3>Diagnostyka i optymalizacja SSD</h3>
+          <p class="note">Brak TRIM nie jest jedyną możliwą przyczyną spadku wydajności. Sprawdź również SMART, temperaturę, wolne miejsce, bufor SLC, interfejs i obciążenie.</p>
+          <div class="form">
+            <label>Wolumin: <select id="trimVol"></select></label>
+            <button id="trimCheck">Sprawdź TRIM</button>
+            <button id="trimStart" class="dark" disabled>Optymalizuj TRIM</button>
+          </div>
+          <p class="note">Tylko wybrany wolumin. Bez formatowania i bez zapisywania plików testowych. Nieznane lub nieobsługiwane konfiguracje są blokowane.</p>
+          <div id="trimResult" aria-live="polite"></div>
         </div>
       </div>
 
