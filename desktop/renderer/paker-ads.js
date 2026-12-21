@@ -4,7 +4,7 @@
    działa we wszystkich programach. Bez ciasteczek: tylko pobranie listy i obrazków. */
 (function () {
   'use strict';
-  var SRC = 'https://jkusa87-art.github.io/banners.json';
+  var SRC = 'https://pakersoft.com/banners.json';
   var opt = (document.currentScript && document.currentScript.dataset) || {};
   var SITE = 'https://jkusa87-art.github.io/';
   var KEY = 'paker-banners';
@@ -118,7 +118,10 @@
     bar.style.display = it ? '' : 'none';
     if (!it) return;
     paint();
-    bar.href = https(it.url) || SITE;
+    /* The catalogue resolves the advertised id even with a stale or offline feed. */
+    bar.href = !store_ && it.id
+      ? SITE + '?app=' + encodeURIComponent(it.id)
+      : https(it.url) || SITE;
     var wide = own(it.image);
     function text() {
       bar.textContent = '';
