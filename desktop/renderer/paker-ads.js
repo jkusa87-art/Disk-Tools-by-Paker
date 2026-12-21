@@ -1,4 +1,4 @@
-/* Paker – wspólny baner na dole aplikacji. GPL-3.0, (C) 2026 jkusa87-art
+/* Paker – wspólny baner na dole aplikacji. GPL-3.0, (C) 2026 PakerSoft (pakersoft.com)
    Użycie: <script src="paker-ads.js" data-app="ID-z-apps.json" defer></script>
    Treść i grafiki: banners.json i folder banner/ na stronie jkusa87-art.github.io – zmiana tam
    działa we wszystkich programach. Bez ciasteczek: tylko pobranie listy i obrazków. */
