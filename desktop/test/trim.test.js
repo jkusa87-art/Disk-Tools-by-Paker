@@ -67,6 +67,13 @@ test('cancel, swap and native failure never yield a success; only exact confirme
   const runner=async(cmd,args)=>cmd==='fstrim'?{ok:false,stdout:''}:m.runner(cmd,args);
   await assert.rejects(trim.optimize(target,before,true,{...o,runner}),/OPTIMIZATION_UNCONFIRMED/);
 });
+test('closing or cancelling during revalidation stops before native modification',async()=>{
+  const m=mock(),before=await trim.diagnose(target,mode(m));
+  let cancelled=false;
+  const runner=async (cmd,args)=>{const r=await m.runner(cmd,args);cancelled=true;return r;};
+  assert.deepEqual(await trim.optimize(target,before,true,{...mode(m),runner,isCancelled:()=>cancelled}),{cancelled:true});
+  assert.ok(!m.calls.some(([cmd])=>cmd==='fstrim'));
+});
 test('Windows: parse strict native result, only matching volume and explicit support; run command stays internal',async()=>{
   const old=process.env.SystemRoot;
   process.env.SystemRoot='C:\\Windows';
