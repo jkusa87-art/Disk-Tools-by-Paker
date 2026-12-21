@@ -15,10 +15,12 @@ const surface = require('./lib/surface');
 const { assess } = require('./lib/verdict');
 const { createStore } = require('./lib/store');
 const report = require('./lib/report');
+const trim = require('./lib/trim');
+const trimText = require('./lib/trim-text');
 
 const SITE = 'https://jkusa87-art.github.io/';
 const MiB = 1024 * 1024, GiB = MiB * 1024;
-let win = null, store = null, state = { drives: [], admin: false }, job = null;
+let win = null, store = null, state = { drives: [], admin: false }, job = null, lastTrim = null;
 
 function createWindow() {
   win = new BrowserWindow({
@@ -71,7 +73,7 @@ async function checkDir(dir) {
 // ───────── IPC ─────────
 ipcMain.handle('drives:list', async () => {
   const r = await drivesLib.listDrives();
-  state = { drives: r.drives, admin: r.admin };
+  state = { drives: r.drives, admin: r.admin }; lastTrim = null;
   return { drives: r.drives, admin: r.admin, os: r.os, smartctl: r.smartctl, platform: process.platform };
 });
 
@@ -79,9 +81,34 @@ ipcMain.handle('drives:smart', async (_e, id) => {
   const d = state.drives.find((x) => x.id === id);
   if (!d) throw new Error('Nie znaleziono dysku. Odśwież listę.');
   const full = await drivesLib.readSmart(d);
+  d.smartInfo = full.smartInfo;
   const rec = store.recordSmart(full);
   return { drive: full, history: store.historyFor(full), warnings: rec.warnings };
 });
+
+// The renderer may choose only a volume already discovered by the main process.
+ipcMain.handle('trim:inspect', async (_e, o) => {
+  if(job) throw new Error('BUSY');
+  lastTrim = null;
+  const target = trim.chooseTarget(state.drives,o?.driveId,o?.mount);
+  const result = await trim.diagnose(target);
+  const token = require('node:crypto').randomUUID();
+  lastTrim = {token,target,result,until:Date.now()+120000};
+  const {identity,tools,...publicResult} = result;
+  return {...publicResult,token};
+});
+ipcMain.handle('trim:run', (_e,o) => runJob('trim',async ctl => {
+  const snapshot = lastTrim; lastTrim = null; // one use, even on cancellation
+  if(!snapshot||snapshot.token!==o?.token||Date.now()>snapshot.until||!snapshot.result.eligible) throw new Error('NOT_ELIGIBLE');
+  const current = trim.chooseTarget(state.drives,o.driveId,o.mount);
+  if(current.drive!==snapshot.target.drive||current.volume!==snapshot.target.volume) throw new Error('VOLUME_CHANGED');
+  const labels = trimText(o.lang);
+  const result = await dialog.showMessageBox(win,{type:'warning',title:labels.title,
+    message:labels.message,detail:current.volume.mount+' · '+current.drive.model+'\n'+labels.detail,
+    buttons:[labels.cancel,labels.confirm],defaultId:0,cancelId:0,noLink:true});
+  if(result.response!==1||ctl.cancelled||Date.now()>snapshot.until) return {cancelled:true};
+  return trim.optimize(current,snapshot.result,true,{isCancelled:()=>ctl.cancelled||!win||win.isDestroyed()});
+}));
 
 ipcMain.handle('dir:pick', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Wybierz folder na testowanym nośniku' });

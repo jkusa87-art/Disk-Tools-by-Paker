@@ -6,6 +6,8 @@ const inv = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
 contextBridge.exposeInMainWorld('paker', {
   listDrives: inv('drives:list'),
   readSmart: inv('drives:smart'),
+  inspectTrim: inv('trim:inspect'),
+  runTrim: inv('trim:run'),
   pickDir: inv('dir:pick'),
   dirInfo: inv('dir:info'),
   cancel: inv('job:cancel'),
