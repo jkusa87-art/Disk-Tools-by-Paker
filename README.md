@@ -1,5 +1,7 @@
 # Disk Tools by Paker – sprawdzi każdy dysk
 
+[English](README.en.md)
+
 Darmowy program (GPL v3) do Windows i Linuksa, bez konta.
 
 - **Stan dysku**: SMART (godziny pracy, firmware, błędy, temperatura, zużycie), ocena 0–100 po polsku, historia zmian.
