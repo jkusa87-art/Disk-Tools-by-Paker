@@ -1,5 +1,5 @@
-# Disk Tools by Paker 0.2.26
+# Disk Tools by Paker 0.2.27
 
-W prawym górnym rogu jest jedna ikona ustawień. Tryb (jak w systemie, jasny, ciemny) i język wybiera się w ustawieniach. Ikona jest na stałe w pasku, w jednym poziomie z nazwą programu.
+Ikona ustawień w prawym górnym rogu jest dobrze widoczna na każdym tle, w jasnym i ciemnym motywie.
 
-There is a single settings icon in the top right corner. Theme (follow system, light, dark) and language are chosen in settings. The icon stays in the bar, level with the program name.
+The settings icon in the top right corner is clearly visible on any background, in light and dark themes.

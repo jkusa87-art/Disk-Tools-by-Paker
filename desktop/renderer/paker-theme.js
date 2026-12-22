@@ -299,3 +299,27 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   window.PakerTheme = { get: get, set: set };
 })();
+
+/* Ikony w rogu zawsze czytelne: kolor dobieramy do tła, na którym naprawdę leżą (np. ciemny nagłówek w jasnym motywie). */
+(function () {
+  'use strict';
+  function rgb(s) { var m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,\/ ]+([\d.]+))?\)/.exec(s || ''); return m && (m[4] === undefined || +m[4] > 0.6) ? [+m[1], +m[2], +m[3]] : null; }
+  function lum(c) { var l = c.map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function under(el) {
+    var r = el.getBoundingClientRect(); if (!r.width) return null;
+    var list = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    for (var i = 0; i < list.length; i++) { if (el.contains(list[i]) || /^paker-(bar|settings|theme|lang|fav)$/.test(list[i].id)) continue; var s = getComputedStyle(list[i]), c = (s.backgroundImage.indexOf('gradient') >= 0 && rgb(s.backgroundImage)) || rgb(s.backgroundColor); if (c) return c; }
+    return rgb(getComputedStyle(document.documentElement).backgroundColor);
+  }
+  function fix() {
+    ['paker-settings', 'paker-theme', 'paker-fav'].forEach(function (id) {
+      var b = document.getElementById(id); if (!b || document.getElementById('paker-set')) return;
+      b.style.removeProperty('color'); b.style.removeProperty('border-color'); var bg = under(b), c = rgb(getComputedStyle(b).color); if (!bg || !c || ratio(bg, c) >= 4.5) return;
+      var ink = lum(bg) < 0.3 ? '#fff' : '#14213a'; b.style.setProperty('color', ink, 'important'); if (lum(bg) < 0.3) b.style.setProperty('border-color', 'rgba(255,255,255,.55)');
+    });
+  }
+  var t = 0; function soon() { clearTimeout(t); t = setTimeout(fix, 60); }
+  function start() { fix(); setTimeout(fix, 400); setTimeout(fix, 1500); new MutationObserver(soon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] }); }
+  window.addEventListener('resize', soon); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 0); }); else setTimeout(start, 0);
+})();
