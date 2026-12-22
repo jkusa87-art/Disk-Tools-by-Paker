@@ -1,3 +1,6 @@
+/* Standard paska: w programach (Android, Windows, Linux) w prawym górnym rogu jest tylko ikona ustawień, a tryb i język są w ustawieniach.
+   W przeglądarce zostają: tryb, język i „dodaj do ulubionych”.
+   Program z własnymi ustawieniami ustawia window.PakerMoreSettings = funkcja; w oknie pojawia się wtedy „Ustawienia programu”. */
 /* Paker: przełącznik motywu (jak w systemie / jasny / ciemny). Domyślnie „jak w systemie”.
    Jedna ikona w prawym górnym rogu; kliknięcie przełącza po kolei: system -> jasny -> ciemny.
    Ustawia document.documentElement.dataset.theme = "light" | "dark" (wynik) oraz dataset.themePref = "system" | "light" | "dark".
@@ -59,7 +62,10 @@
   var bar;
   function place() {
     if (!bar) return;
-    bar.style.top = '8px';
+    var h = Array.prototype.filter.call(document.querySelectorAll('body>header,body>div>header,#app>header,main>header'), function (e) { return e.offsetHeight > 0; })[0], r = h && h.getBoundingClientRect();
+    /* Nagłówek: ikony na stałe na prawo od nazwy, w jednym poziomie z nią. Program bez nagłówka dostaje na telefonie własny pas. */
+    root.classList.toggle('paker-head', !!h);
+    bar.style.top = (r && r.top >= 0 && r.top < 24 && r.height <= 84 ? Math.max(4, Math.round(r.top + (r.height - 36) / 2)) : 8) + 'px';
     root.style.setProperty('--paker-bar-w', bar.offsetWidth + 'px');
   }
   function mount() {
@@ -76,7 +82,7 @@
     mountFav();
     mountSettings();
     if (typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bar);
-    place(); window.addEventListener('resize', place); setTimeout(place, 300); setTimeout(place, 1500);
+    place(); window.addEventListener('resize', place); setTimeout(place, 0); setTimeout(place, 300); setTimeout(place, 1500);
   }
 
   /* ───── wybór języka: kółko z flagą obok ikony motywu, po kliknięciu lista języków ───── */
@@ -219,6 +225,7 @@
     sk: ['Nastavenia', 'Web programu', 'Zavrieť'], uk: ['Налаштування', 'Сайт програми', 'Закрити'], ru: ['Настройки', 'Сайт программы', 'Закрыть'],
     tr: ['Ayarlar', 'Program web sitesi', 'Kapat'], zh: ['设置', '程序网站', '关闭']
   };
+  var MORE = { en: 'Program settings', pl: 'Ustawienia programu', de: 'Programmeinstellungen', fr: 'Paramètres du programme', es: 'Ajustes del programa', it: 'Impostazioni del programma', pt: 'Definições do programa', nl: 'Programma-instellingen', cs: 'Nastavení programu', sk: 'Nastavenia programu', uk: 'Налаштування програми', ru: 'Настройки программы', tr: 'Program ayarları', zh: '程序设置' };
   var GEAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   var sbtn, sdlg;
   function setText(i) { return (SET[resolved()] || SET.en)[i]; }
@@ -250,6 +257,10 @@
       g.appendChild(b);
     });
     box.appendChild(g);
+    if (typeof window.PakerMoreSettings === 'function') {
+      var mo = document.createElement('a'); mo.className = 'ps-a ps-more'; mo.href = '#'; mo.setAttribute('role', 'button'); mo.textContent = (MORE[c] || MORE.en); mo.style.marginRight = '20px';
+      mo.addEventListener('click', function (e) { e.preventDefault(); closeSettings(); window.PakerMoreSettings(); }); box.appendChild(mo);
+    }
     var a = document.createElement('a'); a.className = 'ps-a'; a.href = 'https://pakersoft.com/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = setText(1); box.appendChild(a);
     sdlg.appendChild(box); sdlg.addEventListener('mousedown', function (e) { if (e.target === sdlg) closeSettings(); });
     document.body.appendChild(sdlg); document.addEventListener('keydown', setKey, true);
@@ -260,6 +271,8 @@
     var upd = function () { sbtn.title = sbtn.ariaLabel = setText(0); };
     upd(); sbtn.addEventListener('click', openSettings); bar.appendChild(sbtn);
     new MutationObserver(upd).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    root.classList.add('paker-app');
+    [btn, lbtn].forEach(function (b) { if (b) { b.style.setProperty('display', 'none', 'important'); b.tabIndex = -1; } });
     place();
   }
   function mountLang() {
@@ -277,7 +290,7 @@
   /* Gdy strona ma CSP bez 'unsafe-inline', dołącz paker-theme.css; inaczej style wstrzykujemy sami. */
   var css = '#paker-settings{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}#paker-settings:hover{opacity:1;border-color:#3b9eff}#paker-settings:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-set{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font:14px/1.3 system-ui,sans-serif}#paker-set .ps-box{width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:16px;border-radius:14px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 12px 40px rgba(0,0,0,.45)}#paker-set .ps-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:17px}#paker-set .ps-x{border:0;background:transparent;color:inherit;font-size:24px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}#paker-set .ps-x:hover{background:rgba(127,127,127,.2)}#paker-set .ps-seg{display:flex;gap:6px}#paker-set .ps-seg button,#paker-set .ps-grid button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(127,127,127,.4);border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}#paker-set .ps-seg button{flex:1;justify-content:center}#paker-set button.on{border-color:#3b9eff;background:rgba(59,158,255,.18);font-weight:600}#paker-set .ps-seg button:hover,#paker-set .ps-grid button:hover{background:rgba(127,127,127,.18)}#paker-set .ps-s{margin:16px 0 8px;font-weight:600;opacity:.8}#paker-set .ps-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}#paker-set .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-set .pl-f svg{display:block;width:100%;height:100%}#paker-set .pl-g{align-items:center;justify-content:center;border-color:transparent}#paker-set .ps-a{display:inline-block;margin-top:16px;color:#3b9eff}@media print{#paker-settings,#paker-set{display:none}}' + '#paker-fav{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}#paker-fav:hover{opacity:1;border-color:#3b9eff}#paker-fav:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}#paker-fav-tip{position:fixed;z-index:2147483000;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.35 system-ui,sans-serif}@media print{#paker-fav,#paker-fav-tip{display:none}}' + '#paker-theme{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;box-sizing:border-box;border:2px solid rgba(127,127,127,.45);border-radius:50%;background:transparent;color:inherit;opacity:.85;cursor:pointer}' +
     '#paker-theme:hover{opacity:1;border-color:#3b9eff}#paker-theme:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}' +
-    '#paker-bar{position:fixed;top:8px;right:12px;z-index:2000;display:flex;align-items:center;gap:8px;margin:0}html.paker-bar body>header,html.paker-bar body>div>header,html.paker-bar #app>header,html.paker-bar main>header{padding-right:calc(var(--paker-bar-w,88px) + 20px)!important;box-sizing:border-box}@media (max-width:560px){html.paker-bar body{padding-top:52px!important;box-sizing:border-box}}@media print{#paker-bar{display:none}}@media print{#paker-theme{display:none}}' +
+    '#paker-bar{position:fixed;top:8px;right:12px;z-index:2000;display:flex;align-items:center;gap:8px;margin:0}html.paker-bar body>header,html.paker-bar body>div>header,html.paker-bar #app>header,html.paker-bar main>header{padding-right:calc(var(--paker-bar-w,88px) + 20px)!important;box-sizing:border-box}@media (max-width:560px){html.paker-bar:not(.paker-head) body{padding-top:52px!important;box-sizing:border-box}html.paker-head body>header,html.paker-head body>div>header,html.paker-head #app>header,html.paker-head main>header{position:sticky;top:0;z-index:1500;min-height:52px;flex-shrink:0}}@media print{#paker-bar{display:none}}@media print{#paker-theme{display:none}}' +
     '#paker-lang{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin:0;flex:none;border:2px solid rgba(127,127,127,.45);border-radius:50%;overflow:hidden;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}#paker-lang svg{display:block;width:100%;height:100%}#paker-lang:hover{border-color:#3b9eff}#paker-lang:focus-visible{outline:2px solid #3b9eff;outline-offset:1px}.paker-has-lang select#lang,.paker-has-lang select#langSel,.paker-has-lang select#langBtn{display:none!important}#paker-lang-pop{position:fixed;z-index:2147483000;max-height:min(90vh,580px);overflow:auto;min-width:190px;padding:4px;border-radius:10px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;box-shadow:0 8px 28px rgba(0,0,0,.35);font:14px/1.2 system-ui,sans-serif}#paker-lang-pop button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}#paker-lang-pop button:hover{background:rgba(127,127,127,.2)}#paker-lang-pop button.on{background:rgba(59,158,255,.22);font-weight:600}#paker-lang-pop .pl-f{display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;flex:none;border:1px solid rgba(127,127,127,.4)}#paker-lang-pop .pl-f svg{display:block;width:100%;height:100%}#paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}@media print{#paker-lang,#paker-lang-pop{display:none}}';
   if (!document.querySelector('link[href$="paker-theme.css"]')) { var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
   apply(get()); /* od razu, żeby nie mignęło złym motywem */
