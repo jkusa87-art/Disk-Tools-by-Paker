@@ -15,6 +15,8 @@
     : window.external && typeof window.external.sendMessage === 'function' ? function (m) { window.external.sendMessage(m); } : null;
   var os = /; wv\)/.test(ua) ? 'android'
     : tauri || hostSend || /Electron/.test(ua) ? (/Windows/.test(ua) ? 'windows' : 'linux') : 'web';
+  var directOpen = window.PakerAndroid && typeof window.PakerAndroid.openUrl === 'function' ? function (u) { window.PakerAndroid.openUrl(u); }
+    : window.paker && typeof window.paker.openUrl === 'function' ? function (u) { window.paker.openUrl(u); } : null;
   var store_ = /PakerPlay/.test(ua); /* wydanie ze Sklepu Google Play: tylko pozycje dostępne w Sklepie */
   var pl = function () { return (document.documentElement.lang || 'pl').indexOf('pl') === 0; };
   var tx = function (v) { return !v ? '' : typeof v === 'string' ? v : v[pl() ? 'pl' : 'en'] || v.en || v.pl || ''; };
@@ -75,6 +77,8 @@
   var css = document.createElement(opt.css ? 'link' : 'style');
   if (opt.css) { css.rel = 'stylesheet'; css.href = opt.css; }
   else css.textContent =
+    '#paker-fb{position:fixed;right:10px;bottom:9px;z-index:5;box-sizing:border-box;height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(128,128,128,.6);border-radius:99px;font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}#paker-fb[hidden]{display:none}#paker-fb:focus-visible{outline:2px solid var(--brand,#f08a24);outline-offset:2px}@media (max-width:640px){#paker-fb{padding:0 9px}#paker-fb span{display:none}}@media print{#paker-fb{display:none}}' +
+    '@media screen and (max-height:420px){#paker-fb{display:none}}' +
     '#paker-ad{position:fixed;left:0;right:0;bottom:0;z-index:4;height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;' +
     'border-top:1px solid rgba(128,128,128,.35);font-size:14px;text-decoration:none;white-space:nowrap}' +
     '#paker-ad img{width:32px;height:32px;flex:none}#paker-ad img.wide{width:auto;max-width:100%;height:40px;object-fit:contain}#paker-ad b{flex:none}' +
@@ -90,13 +94,37 @@
   bar.rel = 'noopener';
   document.body.appendChild(bar);
   /* w oknie programu link otwiera przeglądarka systemowa, nie samo okno */
-  bar.addEventListener('click', function (e) {
-    if ((!tauri && !hostSend) || e.defaultPrevented) return; /* strona sama przekazuje linki */
+  function follow(e) {
+    if ((!tauri && !hostSend && !directOpen) || e.defaultPrevented) return; /* strona sama przekazuje linki */
     e.preventDefault();
     e.stopPropagation();
-    if (tauri) tauri.core.invoke('open_url', { url: bar.href });
-    else hostSend(JSON.stringify({ cmd: 'link', url: bar.href }));
-  });
+    if (tauri) tauri.core.invoke('open_url', { url: this.href });
+    else if (directOpen) directOpen(this.href);
+    else hostSend(JSON.stringify({ cmd: 'link', url: this.href }));
+  }
+  bar.addEventListener('click', follow);
+
+  /* „Prześlij uwagi”: Centrum zgłoszeń, skąd e-mail idzie na pakersoft@gmail.com */
+  var FEEDBACK = { pl: 'Prześlij uwagi', en: 'Send feedback', de: 'Feedback senden', fr: 'Envoyer un avis', es: 'Enviar comentarios', it: 'Invia feedback', pt: 'Enviar comentários', nl: 'Feedback sturen', cs: 'Poslat připomínky', sk: 'Poslať pripomienky', uk: 'Надіслати відгук', ru: 'Отправить отзыв', tr: 'Geri bildirim gönder', zh: '发送反馈' };
+  var fb = document.createElement('a'), fbText = document.createElement('span');
+  fb.id = 'paker-fb';
+  fb.target = '_blank';
+  fb.rel = 'noopener';
+  fb.append('✉', fbText);
+  document.body.appendChild(fb);
+  fb.addEventListener('click', follow);
+  function feedback() {
+    var l = (document.documentElement.lang || 'en').toLowerCase().split(/[-_]/)[0], p = new URLSearchParams({ app: me, lang: l === 'pl' ? 'pl' : 'en' });
+    var v = /\s[^\s\/]+\/(\d+\.\d+\.\d+[\w.-]*) Chrome\/\S+ Electron\//.exec(ua);
+    if (v) p.set('version', v[1]);
+    p.set('platform', { android: 'Android', windows: 'Windows', linux: /Mac/.test(ua) ? 'macOS' : 'Linux' }[os] || 'Web');
+    fb.href = SITE + 'feedback/index.html#' + p;
+    fbText.textContent = fb.title = FEEDBACK[l] || FEEDBACK.en;
+    fb.setAttribute('aria-label', fb.title);
+    fb.hidden = bar.style.display === 'none';
+    fb.style.color = bar.style.color;
+    bar.style.paddingRight = fb.offsetWidth ? fb.offsetWidth + 20 + 'px' : '';
+  }
 
   /* kolory bierzemy ze strony, więc pasek pasuje do motywu jasnego i ciemnego */
   function paint() {
@@ -147,15 +175,18 @@
     pic.src = wide;
     bar.appendChild(pic);
   }
-  render();
-  var watch = new MutationObserver(render);
+  function update() { render(); feedback(); }
+  update();
+  window.addEventListener('resize', feedback);
+  css.addEventListener('load', feedback); /* arkusz może dojść później */
+  var watch = new MutationObserver(update);
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'data-theme', 'class'] });
   watch.observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'class'] });
   if (window.matchMedia) {
     var dark = window.matchMedia('(prefers-color-scheme: dark)');
-    if (dark.addEventListener) dark.addEventListener('change', paint);
+    if (dark.addEventListener) dark.addEventListener('change', update);
   }
   if (opt.offline === undefined) fetch(SRC, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    if (d) { current = d; store.set(KEY, d); render(); }
+    if (d) { current = d; store.set(KEY, d); update(); }
   }).catch(function () {});
 })();
