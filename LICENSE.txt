@@ -1,12 +1,13 @@
-﻿Disk Tools by Paker – Copyright © 2026 PakerSoft (pakersoft.com)
+Disk Tools by Paker – Copyright © 2026 PakerSoft (pakersoft.com)
 
 PL: Disk Tools by Paker jest darmowym, wolnym oprogramowaniem na licencji GNU GPL v3 (pełny tekst poniżej).
-Możesz go używać bezpłatnie w domu, w firmie, w szkole i w urzędzie. Program nie wyświetla reklam i nie zbiera danych.
+Możesz go używać bezpłatnie w domu, w firmie, w szkole i w urzędzie. Program nie wyświetla reklam z zewnątrz i nie zbiera danych.
 Nazwa i logo programu nie są objęte licencją GPL – przeróbki muszą używać własnej nazwy.
 EN: Disk Tools by Paker is free software licensed under the GNU GPL v3 (full text below).
 You may use it free of charge at home, at work, at school and in public offices.
 The program's name and logo are not covered by the GPL – modified versions must use a different name.
-Kod źródłowy / Source code: https://github.com/jkusa87-art
+Kod źródłowy / Source code: https://github.com/jkusa87-art/Disk-Tools-by-Paker
+Składniki obce / Third-party components: NOTICE.md
 
 ------------------------------------------------------------
 
