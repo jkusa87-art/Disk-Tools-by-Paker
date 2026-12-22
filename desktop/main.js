@@ -18,7 +18,7 @@ const report = require('./lib/report');
 const trim = require('./lib/trim');
 const trimText = require('./lib/trim-text');
 
-const SITE = 'https://jkusa87-art.github.io/';
+const SITE = 'https://pakersoft.com/';
 const MiB = 1024 * 1024, GiB = MiB * 1024;
 let win = null, store = null, state = { drives: [], admin: false }, job = null, lastTrim = null;
 

@@ -1,12 +1,14 @@
 /* Paker – wspólny baner na dole aplikacji. GPL-3.0, (C) 2026 PakerSoft (pakersoft.com)
+   WZORZEC: poprawiamy tylko wspolne/paker-ads.js w repozytorium strony i przenosimy bez zmian do programów.
    Użycie: <script src="paker-ads.js" data-app="ID-z-apps.json" defer></script>
-   Treść i grafiki: banners.json i folder banner/ na stronie jkusa87-art.github.io – zmiana tam
+   Opcje: data-compact (niski pasek zamiast ukrycia przy małej wysokości), data-css, data-offline, data-token (IP Scanner)
+   Treść i grafiki: banners.json i folder banner/ na stronie pakersoft.com – zmiana tam
    działa we wszystkich programach. Bez ciasteczek: tylko pobranie listy i obrazków. */
 (function () {
   'use strict';
   var SRC = 'https://pakersoft.com/banners.json';
   var opt = (document.currentScript && document.currentScript.dataset) || {};
-  var SITE = 'https://jkusa87-art.github.io/';
+  var SITE = 'https://pakersoft.com/';
   var KEY = 'paker-banners';
   var me = (document.currentScript && document.currentScript.dataset.app) || '';
   var ua = navigator.userAgent;
@@ -18,8 +20,10 @@
   var directOpen = window.PakerAndroid && typeof window.PakerAndroid.openUrl === 'function' ? function (u) { window.PakerAndroid.openUrl(u); }
     : window.paker && typeof window.paker.openUrl === 'function' ? function (u) { window.paker.openUrl(u); } : null;
   var store_ = /PakerPlay/.test(ua); /* wydanie ze Sklepu Google Play: tylko pozycje dostępne w Sklepie */
-  var pl = function () { return (document.documentElement.lang || 'pl').indexOf('pl') === 0; };
-  var tx = function (v) { return !v ? '' : typeof v === 'string' ? v : v[pl() ? 'pl' : 'en'] || v.en || v.pl || ''; };
+  /* język strony (14 języków), a gdy go nie ma na liście – angielski */
+  var SEE = { pl: 'Zobacz', en: 'Open', de: 'Ansehen', fr: 'Voir', es: 'Ver', it: 'Vedi', pt: 'Ver', nl: 'Bekijken', cs: 'Zobrazit', sk: 'Zobraziť', uk: 'Переглянути', ru: 'Открыть', tr: 'Gör', zh: '查看' };
+  var lang = function () { var l = (document.documentElement.lang || 'en').toLowerCase().split(/[-_]/)[0]; return SEE[l] ? l : 'en'; };
+  var tx = function (v) { return !v ? '' : typeof v === 'string' ? v : v[lang()] || v.en || v.pl || ''; };
   var https = function (u) { return /^https:\/\//.test(u || '') ? u : ''; };
 
   /* ikony wbudowane: widać je bez internetu */
@@ -37,19 +41,20 @@
 
   /* lista wbudowana – gdy nie ma internetu (albo program nie ma do niego dostępu) */
   var FALLBACK = [
-    ['paker', 'Paker by Paker', 'spakuje wszystko', 'packs everything'],
-    ['pdf-reader', 'PDF Reader by Paker', 'czyta każdy PDF', 'reads any PDF'],
-    ['office', 'Office by Paker', 'napisze, policzy i pokaże', 'writes, calculates and presents'],
-    ['pdf-editor', 'PDF Editor by Paker', 'przerobi każdy PDF', 'reworks every PDF'],
-    ['qr', 'QR by Paker', 'zeskanuje i zrobi każdy kod', 'scans and makes every code'],
-    ['hardcheck', 'HardCheck by Paker', 'sprawdzi sprzęt przed zakupem', 'checks hardware before you buy']
+    ['paker', {"pl": "Paker by Paker", "en": "Paker by Paker", "de": "Paker by Paker", "fr": "Paker by Paker", "es": "Paker by Paker", "it": "Paker by Paker", "pt": "Paker by Paker", "nl": "Paker by Paker", "cs": "Paker by Paker", "sk": "Paker by Paker", "uk": "Paker by Paker", "ru": "Paker by Paker", "tr": "Paker by Paker", "zh": "Paker by Paker"}, {"pl": "spakuje wszystko", "en": "packs everything", "de": "packt alles", "fr": "compresse tout", "es": "lo comprime todo", "it": "comprime tutto", "pt": "compacta tudo", "nl": "pakt alles in", "cs": "zabalí cokoli", "sk": "zabalí čokoľvek", "uk": "запакує все", "ru": "упакует всё", "tr": "her şeyi paketler", "zh": "什么都能打包"}],
+    ['pdf-reader', {"pl": "Czytnik PDF by Paker", "en": "PDF Reader by Paker", "de": "PDF-Leser by Paker", "fr": "Lecteur PDF by Paker", "es": "Lector de PDF by Paker", "it": "Lettore PDF by Paker", "pt": "Leitor de PDF by Paker", "nl": "PDF-lezer by Paker", "cs": "Čtečka PDF by Paker", "sk": "Čítačka PDF by Paker", "uk": "Переглядач PDF by Paker", "ru": "Просмотрщик PDF by Paker", "tr": "PDF Okuyucu by Paker", "zh": "PDF 阅读器 by Paker"}, {"pl": "czyta każdy PDF", "en": "reads any PDF", "de": "liest jedes PDF", "fr": "lit tous les PDF", "es": "lee cualquier PDF", "it": "legge ogni PDF", "pt": "lê qualquer PDF", "nl": "leest elke pdf", "cs": "přečte každé PDF", "sk": "prečíta každé PDF", "uk": "відкриє будь-який PDF", "ru": "откроет любой PDF", "tr": "her PDF’i okur", "zh": "打开任何 PDF"}],
+    ['office', {"pl": "Office by Paker", "en": "Office by Paker", "de": "Office by Paker", "fr": "Office by Paker", "es": "Office by Paker", "it": "Office by Paker", "pt": "Office by Paker", "nl": "Office by Paker", "cs": "Office by Paker", "sk": "Office by Paker", "uk": "Office by Paker", "ru": "Office by Paker", "tr": "Office by Paker", "zh": "Office by Paker"}, {"pl": "napisze, policzy i pokaże", "en": "writes, calculates and presents", "de": "schreibt, rechnet und präsentiert", "fr": "écrit, calcule et présente", "es": "escribe, calcula y presenta", "it": "scrive, calcola e presenta", "pt": "escreve, calcula e apresenta", "nl": "schrijft, rekent en presenteert", "cs": "napíše, spočítá a odprezentuje", "sk": "napíše, vypočíta a odprezentuje", "uk": "напише, порахує й покаже", "ru": "напишет, посчитает и покажет", "tr": "yazar, hesaplar ve sunar", "zh": "写作、计算、演示"}],
+    ['pdf-editor', {"pl": "Edytor PDF by Paker", "en": "PDF Editor by Paker", "de": "PDF-Editor by Paker", "fr": "Éditeur PDF by Paker", "es": "Editor de PDF by Paker", "it": "Editor PDF by Paker", "pt": "Editor de PDF by Paker", "nl": "PDF-editor by Paker", "cs": "Editor PDF by Paker", "sk": "Editor PDF by Paker", "uk": "Редактор PDF by Paker", "ru": "Редактор PDF by Paker", "tr": "PDF Düzenleyici by Paker", "zh": "PDF 编辑器 by Paker"}, {"pl": "przerobi każdy PDF", "en": "reworks every PDF", "de": "bearbeitet jedes PDF", "fr": "retouche tous les PDF", "es": "transforma cualquier PDF", "it": "rielabora ogni PDF", "pt": "refaz qualquer PDF", "nl": "bewerkt elke pdf", "cs": "předělá každé PDF", "sk": "prerobí každé PDF", "uk": "перероблює будь-який PDF", "ru": "переделает любой PDF", "tr": "her PDF’i yeniden düzenler", "zh": "改造任何 PDF"}],
+    ['qr', {"pl": "QR Skaner i Generator by Paker", "en": "QR Scanner and Generator by Paker", "de": "QR-Scanner und -Generator by Paker", "fr": "Scanner et générateur QR by Paker", "es": "Escáner y generador QR by Paker", "it": "Scanner e generatore QR by Paker", "pt": "Leitor e gerador de QR by Paker", "nl": "QR-scanner en -generator by Paker", "cs": "Skener a generátor QR by Paker", "sk": "Skener a generátor QR by Paker", "uk": "Сканер і генератор QR by Paker", "ru": "Сканер и генератор QR by Paker", "tr": "QR Tarayıcı ve Oluşturucu by Paker", "zh": "二维码扫描与生成 by Paker"}, {"pl": "zeskanuje i zrobi każdy kod", "en": "scans and makes every code", "de": "scannt und erstellt jeden Code", "fr": "scanne et crée tous les codes", "es": "escanea y crea cualquier código", "it": "scansiona e crea ogni codice", "pt": "lê e cria qualquer código", "nl": "scant en maakt elke code", "cs": "naskenuje a vytvoří každý kód", "sk": "naskenuje a vytvorí každý kód", "uk": "зчитає та створить будь-який код", "ru": "считает и создаст любой код", "tr": "her kodu tarar ve oluşturur", "zh": "扫描并生成任何二维码"}],
+    ['hardcheck', {"pl": "HardCheck by Paker", "en": "HardCheck by Paker", "de": "HardCheck by Paker", "fr": "HardCheck by Paker", "es": "HardCheck by Paker", "it": "HardCheck by Paker", "pt": "HardCheck by Paker", "nl": "HardCheck by Paker", "cs": "HardCheck by Paker", "sk": "HardCheck by Paker", "uk": "HardCheck by Paker", "ru": "HardCheck by Paker", "tr": "HardCheck by Paker", "zh": "HardCheck by Paker"}, {"pl": "sprawdzi sprzęt przed zakupem", "en": "checks hardware before you buy", "de": "prüft Hardware vor dem Kauf", "fr": "vérifie le matériel avant l’achat", "es": "revisa el hardware antes de comprar", "it": "controlla l’hardware prima dell’acquisto", "pt": "verifica o hardware antes da compra", "nl": "controleert hardware vóór aankoop", "cs": "prověří hardware před koupí", "sk": "preverí hardvér pred kúpou", "uk": "перевірить обладнання перед покупкою", "ru": "проверит железо перед покупкой", "tr": "satın almadan önce donanımı kontrol eder", "zh": "购买前检查硬件"}]
   ].filter(function (a) { return a[0] !== me; }).map(function (a) {
-    return { id: a[0], title: a[1], text: { pl: a[2], en: a[3] }, url: SITE };
+    return { id: a[0], title: a[1], text: a[2], url: SITE };
   });
 
   /* obrazki tylko z naszej strony; ścieżki w banners.json są względne */
   var own = function (u) {
     if (!u) return '';
+    u = u.replace(/^https:\/\/jkusa87-art\.github\.io\//, SITE);
     u = /^https?:/.test(u) ? u : SITE + u.replace(/^\//, '');
     return u.indexOf(SITE) === 0 ? u : '';
   };
@@ -61,7 +66,7 @@
       if (store_) return !!b.play;
       return !b.platforms || b.platforms.indexOf(os) >= 0;
     }).map(function (b) {
-      return { id: b.id, title: b.title, text: b.text, icon: b.icon, image: b.image, url: store_ ? b.play : b.url };
+      return { id: b.id, title: b.titles || b.title, text: b.text, icon: b.icon, image: b.image, url: store_ ? b.play : b.url };
     }); /* pusta lista w pliku = banera nie ma */
   }
 
@@ -78,14 +83,18 @@
   if (opt.css) { css.rel = 'stylesheet'; css.href = opt.css; }
   else css.textContent =
     '#paker-fb{position:fixed;right:10px;bottom:9px;z-index:5;box-sizing:border-box;height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(128,128,128,.6);border-radius:99px;font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}#paker-fb[hidden]{display:none}#paker-fb:focus-visible{outline:2px solid var(--brand,#f08a24);outline-offset:2px}@media (max-width:640px){#paker-fb{padding:0 9px}#paker-fb span{display:none}}@media print{#paker-fb{display:none}}' +
-    '@media screen and (max-height:420px){#paker-fb{display:none}}' +
+    (opt.compact !== undefined ? '@media screen and (max-height:420px){#paker-fb{bottom:3px}}' : '@media screen and (max-height:420px){#paker-fb{display:none}}') +
     '#paker-ad{position:fixed;left:0;right:0;bottom:0;z-index:4;height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;' +
-    'border-top:1px solid rgba(128,128,128,.35);font-size:14px;text-decoration:none;white-space:nowrap}' +
-    '#paker-ad img{width:32px;height:32px;flex:none}#paker-ad img.wide{width:auto;max-width:100%;height:40px;object-fit:contain}#paker-ad b{flex:none}' +
+    'border-top:1px solid rgba(128,128,128,.35);font-size:14px;text-decoration:none;white-space:nowrap;overflow:hidden}' +
+    '#paker-ad img{width:32px;height:32px;flex:none}#paker-ad img.wide{width:auto;max-width:100%;height:40px;object-fit:contain}#paker-ad b{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}' +
     '#paker-ad b,#paker-ad span,#paker-ad em{color:inherit}#paker-ad span{overflow:hidden;text-overflow:ellipsis;opacity:.75}' +
     '#paker-ad em{flex:none;font-style:normal;font-weight:700;border:1.5px solid var(--brand,#f08a24);border-radius:99px;padding:2px 12px}' +
     'html.paker-ad-on{--paker-ad-h:48px}html.paker-ad-on body{box-sizing:border-box;padding-bottom:48px}' +
-    '@media print,(max-height:420px){#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}';
+    '@media (max-width:480px){#paker-ad{gap:6px;padding:0 8px}#paker-ad span{display:none}#paker-ad em{padding:2px 8px}}' +
+    '@media print{#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}' +
+    (opt.compact !== undefined
+      ? '@media screen and (max-height:420px){#paker-ad{height:36px;font-size:12px;gap:6px;padding:0 8px}#paker-ad img{width:26px;height:26px}#paker-ad img.wide{width:auto;height:30px}#paker-ad b{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#paker-ad em{padding:1px 9px}html.paker-ad-on{--paker-ad-h:36px}html.paker-ad-on body{padding-bottom:36px}}'
+      : '@media screen and (max-height:420px){#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}');
   document.head.appendChild(css);
 
   var bar = document.createElement('a');
@@ -100,7 +109,7 @@
     e.stopPropagation();
     if (tauri) tauri.core.invoke('open_url', { url: this.href });
     else if (directOpen) directOpen(this.href);
-    else hostSend(JSON.stringify({ cmd: 'link', url: this.href }));
+    else hostSend(JSON.stringify(opt.token !== undefined ? { cmd: 'link', url: this.href, token: location.pathname.split('/')[1] } : { cmd: 'link', url: this.href }));
   }
   bar.addEventListener('click', follow);
 
@@ -133,8 +142,8 @@
       var c = getComputedStyle(els[i]).backgroundColor;
       if (c && c !== 'transparent' && !/, 0\)$/.test(c)) bg = c;
     }
-    bar.style.background = bg || '#fff';
-    bar.style.color = bg ? getComputedStyle(document.body).color : '#1d1d1f';
+    bar.style.background = bg || getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#fff';
+    bar.style.color = getComputedStyle(document.body).color || '#1d1d1f';
   }
 
   var current = store.get(KEY);
@@ -161,7 +170,7 @@
         img.src = src;
         bar.appendChild(img);
       }
-      [['b', tx(it.title)], ['span', tx(it.text)], ['em', pl() ? 'Zobacz' : 'Open']].forEach(function (p) {
+      [['b', tx(it.title)], ['span', tx(it.text)], ['em', SEE[lang()]]].forEach(function (p) {
         var el = document.createElement(p[0]);
         el.textContent = p[1];
         bar.appendChild(el);

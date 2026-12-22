@@ -75,6 +75,7 @@
     mountLang();
     mountFav();
     mountSettings();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(place).observe(bar);
     place(); window.addEventListener('resize', place); setTimeout(place, 300); setTimeout(place, 1500);
   }
 
@@ -249,7 +250,7 @@
       g.appendChild(b);
     });
     box.appendChild(g);
-    var a = document.createElement('a'); a.className = 'ps-a'; a.href = 'https://jkusa87-art.github.io/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = setText(1); box.appendChild(a);
+    var a = document.createElement('a'); a.className = 'ps-a'; a.href = 'https://pakersoft.com/'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = setText(1); box.appendChild(a);
     sdlg.appendChild(box); sdlg.addEventListener('mousedown', function (e) { if (e.target === sdlg) closeSettings(); });
     document.body.appendChild(sdlg); document.addEventListener('keydown', setKey, true);
   }
