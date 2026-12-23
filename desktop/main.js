@@ -3,7 +3,7 @@ process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '32';   // g�
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const saveDir = require('./paker-folder')('Narzędzia dysków', 'Disk Tools'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
+const saveDir = require('./paker-folder')('Narzędzia dysków', 'Disk Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
 const { spawn } = require('child_process');
 
 const drivesLib = require('./lib/drives');
