@@ -1,5 +1,5 @@
-# Disk Tools by Paker 0.2.27
+# Disk Tools by Paker 0.2.28
 
-Ikona ustawień w prawym górnym rogu jest dobrze widoczna na każdym tle, w jasnym i ciemnym motywie.
+Naprawiony błąd „Nie udało się odczytać listy dysków”. Program nie czeka już na najwolniejszą odpowiedź Windows: pokazuje dyski od razu, a szczegóły dodaje, gdy przyjdą. Jeśli usługa Windows nie odpowiada wcale, listę podaje dołączony smartctl.
 
-The settings icon in the top right corner is clearly visible on any background, in light and dark themes.
+Fixed the “Could not read the disk list” error. The program no longer waits for the slowest Windows answer, and falls back to the bundled smartctl when the Windows service does not respond.

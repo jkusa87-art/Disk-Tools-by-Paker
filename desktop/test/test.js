@@ -274,6 +274,24 @@ async function t(name, fn) {
     assert.ok(!s.includes('`'));
   });
 
+  await t('lista dysków: częściowa odpowiedź Windows wystarcza, a zawieszone pytanie jej nie psuje', async () => {
+    const lines = [{ k: 'admin', v: true }, { k: 'drives', v: [{ index: 0, model: 'SSDPR-PX500-512-80', size: 512105932800, pnp: 'SCSI\\DISK&VEN_NVME', iface: 'SCSI' }] }, { k: 'volumes', v: [{ disk: 0, letter: 'C', label: '', fs: 'NTFS', size: 5e11, free: 1e11 }] }, { k: 'pd', v: { disk: '0', pd: { BusType: 'NVMe', MediaType: 'SSD' } } }];
+    const code = `for(const x of ${JSON.stringify(lines)})console.log(JSON.stringify(x));console.log('smieci');setTimeout(()=>{},60000)`;
+    const r = await drives.readParts(process.execPath, ['-e', code], { first: 15000, rest: 800 });
+    assert.strictEqual(r.why, 'czas'); assert.strictEqual(r.parts.length, 4);
+    const root = drives.assembleParts(r.parts), [d] = drives.normalizeWindows(root);
+    assert.strictEqual(root.admin, true); assert.strictEqual(d.busType, 'NVMe'); assert.strictEqual(d.volumes[0].mount, 'C:\\');
+    assert.strictEqual((await drives.readParts('nie-ma-takiego-programu', [])).why, 'start');
+  });
+  await t('lista dysków z dołączonego smartctl, gdy WMI nie działa', () => {
+    const [d] = drives.normalizeWindows({ drives: drives.fromSmartctl([{ index: 0, j: { device: { protocol: 'NVMe' }, model_name: 'SSDPR-PX500-512-80', serial_number: 'X1', firmware_version: 'V1.0.5', user_capacity: { bytes: 512110190592 } } }, { index: 1, j: { smartctl: { exit_status: 2 } } }]) });
+    assert.strictEqual(d.model, 'SSDPR-PX500-512-80'); assert.strictEqual(d.busType, 'NVMe'); assert.strictEqual(d.mediaType, 'SSD');
+  });
+  if (process.platform === 'win32') await t('lista dysków na prawdziwym Windows', async () => {
+    const t0 = Date.now(), r = await drives.listDrives(); console.log(JSON.stringify({ ms: Date.now() - t0, partial: r.partial, admin: r.admin, os: r.os, drives: r.drives.map((d) => [d.model, d.busType, d.sizeBytes, d.volumes.map((v) => v.mount + v.fs + v.size)]) }));
+    assert.ok(r.drives.length > 0 && !r.partial && r.os); assert.ok(r.drives.some((d) => d.volumes.some((v) => v.mount === 'C:\\')));
+  });
+
   console.log('Ocena zbiorcza');
   await t('podróbka, uszkodzony, podejrzany, prawdziwy', () => {
     assert.strictEqual(assess({ capacity: { verdict: 'fake', realBytes: 8e9, mode: 'quick' } }).verdict, 'fake');

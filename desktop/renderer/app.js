@@ -115,6 +115,9 @@
     applyDyn(el);
   }
 
+  // Sam powód, bez nazwy kanału i polecenia
+  const why = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '').split('\n')[0].slice(0, 300);
+
   async function refreshDrives(keepSel) {
     $('#driveList').innerHTML = '<div class="empty">Odczytuję dyski…</div>';
     try {
@@ -126,7 +129,7 @@
       renderDriveList();
       onSelect();
     } catch (e) {
-      $('#driveList').innerHTML = `<div class="empty">Błąd: ${esc(e.message)}</div>`;
+      $('#driveList').innerHTML = `<div class="empty">${esc(why(e))}</div>`;
     }
   }
 
@@ -149,7 +152,7 @@
       if (i >= 0) { state.drives[i] = { ...state.drives[i], smartInfo: r.drive.smartInfo }; renderDriveList(); }
       if (id === state.sel) renderInfo(r);
     } catch (e) {
-      $('#infoBody').innerHTML = `<div class="empty">Błąd: ${esc(e.message)}</div>`;
+      $('#infoBody').innerHTML = `<div class="empty">${esc(why(e))}</div>`;
     }
   }
 

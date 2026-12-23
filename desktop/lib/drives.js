@@ -1,7 +1,7 @@
 'use strict';
 // Lista dysków i odczyt SMART. Windows: WMI/Storage przez PowerShell (+ smartctl, jeśli jest). Linux: lsblk + sysfs + smartctl.
 
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const smartLib = require('./smart');
@@ -14,54 +14,110 @@ const run = (cmd, args, opts = {}) => new Promise((resolve) => {
 });
 
 // ─────────────── Windows ───────────────
+/* Każda część wypisuje osobny wiersz JSON zaraz po odczytaniu. Gdy Windows długo nie odpowiada na jedno pytanie
+   (np. o liczniki dysku), program i tak pokazuje dyski z tego, co już przyszło. Najpierw to, co najszybsze. */
 const WIN_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+function Out-Part($k, $v) { [Console]::Out.WriteLine((ConvertTo-Json -InputObject ([ordered]@{ k = $k; v = $v }) -Depth 6 -Compress)); [Console]::Out.Flush() }
 function Get-ParentId($id) { try { (Get-PnpDeviceProperty -InstanceId $id -KeyName 'DEVPKEY_Device_Parent' -ErrorAction Stop).Data } catch { $null } }
 function Get-Chain($id) { $r = @(); $c = $id; for ($i = 0; $i -lt 7 -and $c; $i++) { $c = Get-ParentId $c; if ($c) { $r += $c } }; ,$r }
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-$pds = @{}; $rel = @{}
-foreach ($p in @(Get-PhysicalDisk)) {
-  $k = [string]$p.DeviceId
-  $pds[$k] = [ordered]@{ MediaType = [string]$p.MediaType; BusType = [string]$p.BusType; SpindleSpeed = $p.SpindleSpeed; HealthStatus = [string]$p.HealthStatus; OperationalStatus = (@($p.OperationalStatus) | ForEach-Object { [string]$_ }) -join ','; FriendlyName = $p.FriendlyName; LogicalSectorSize = $p.LogicalSectorSize; PhysicalSectorSize = $p.PhysicalSectorSize }
-  $c = $p | Get-StorageReliabilityCounter
-  if ($c) { $rel[$k] = [ordered]@{ Temperature = $c.Temperature; TemperatureMax = $c.TemperatureMax; Wear = $c.Wear; PowerOnHours = $c.PowerOnHours; ReadErrorsUncorrected = $c.ReadErrorsUncorrected; WriteErrorsUncorrected = $c.WriteErrorsUncorrected; StartStopCycleCount = $c.StartStopCycleCount } }
+Out-Part 'admin' ([bool]$admin)
+$dd = @(Get-CimInstance Win32_DiskDrive)
+Out-Part 'drives' @($dd | ForEach-Object { [ordered]@{ index = $_.Index; model = $_.Model; manufacturer = $_.Manufacturer; serial = $_.SerialNumber; firmware = $_.FirmwareRevision; size = $_.Size; iface = $_.InterfaceType; media = $_.MediaType; pnp = [string]$_.PNPDeviceID; partitions = $_.Partitions } })
+$map = @{}
+foreach ($l in @(Get-CimInstance Win32_LogicalDiskToPartition)) { if ([string]$l.Antecedent.DeviceID -match '#(\d+),') { $map[[string]$l.Dependent.DeviceID] = [int]$Matches[1] } }
+Out-Part 'volumes' @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2 OR DriveType=3' | Where-Object { $map.ContainsKey([string]$_.DeviceID) } | ForEach-Object { [ordered]@{ disk = $map[[string]$_.DeviceID]; letter = ([string]$_.DeviceID).TrimEnd(':'); label = $_.VolumeName; fs = $_.FileSystem; size = $_.Size; free = $_.FreeSpace } })
+Out-Part 'os' ([string](Get-CimInstance Win32_OperatingSystem).Caption)
+$pdl = @(Get-PhysicalDisk)
+foreach ($p in $pdl) {
+  Out-Part 'pd' ([ordered]@{ disk = [string]$p.DeviceId; pd = [ordered]@{ MediaType = [string]$p.MediaType; BusType = [string]$p.BusType; SpindleSpeed = $p.SpindleSpeed; HealthStatus = [string]$p.HealthStatus; OperationalStatus = (@($p.OperationalStatus) | ForEach-Object { [string]$_ }) -join ','; FriendlyName = $p.FriendlyName; LogicalSectorSize = $p.LogicalSectorSize; PhysicalSectorSize = $p.PhysicalSectorSize } })
 }
-$vols = @{}; foreach ($v in @(Get-Volume)) { if ($v.DriveLetter) { $vols[[string]$v.DriveLetter] = $v } }
-$parts = @(Get-Partition)
-$smart = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_ATAPISmartData)
-$thr = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictThresholds)
-$pf = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictStatus)
-$out = @()
-foreach ($d in @(Get-CimInstance Win32_DiskDrive)) {
-  $idx = [string]$d.Index
-  $chain = Get-Chain $d.PNPDeviceID
+foreach ($d in $dd) {
   $usb = $null; $pci = $null
-  foreach ($c in $chain) {
+  foreach ($c in (Get-Chain $d.PNPDeviceID)) {
     if (-not $usb -and $c -match '^USB\\VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})') { $usb = @{ vid = $Matches[1]; pid = $Matches[2] } }
     if (-not $pci -and $c -match '^PCI\\VEN_([0-9A-Fa-f]{4})&DEV_([0-9A-Fa-f]{4})') { $pci = @{ ven = $Matches[1]; dev = $Matches[2] } }
   }
-  $dv = @()
-  foreach ($p in ($parts | Where-Object { [string]$_.DiskNumber -eq $idx -and $_.DriveLetter })) {
-    $v = $vols[[string]$p.DriveLetter]
-    if ($v) { $dv += [ordered]@{ letter = [string]$p.DriveLetter; label = $v.FileSystemLabel; fs = $v.FileSystem; size = $v.Size; free = $v.SizeRemaining } }
-  }
+  Out-Part 'chain' ([ordered]@{ disk = [string]$d.Index; usb = $usb; pci = $pci })
+}
+$smart = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_ATAPISmartData)
+$thr = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictThresholds)
+$pf = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictStatus)
+foreach ($d in $dd) {
   $pn = [string]$d.PNPDeviceID
   $sd = $smart | Where-Object { ([string]$_.InstanceName).StartsWith($pn, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
   $td = $thr | Where-Object { ([string]$_.InstanceName).StartsWith($pn, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
   $pr = $pf | Where-Object { ([string]$_.InstanceName).StartsWith($pn, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
-  $out += [ordered]@{
-    index = $d.Index; model = $d.Model; manufacturer = $d.Manufacturer; serial = $d.SerialNumber; firmware = $d.FirmwareRevision
-    size = $d.Size; iface = $d.InterfaceType; media = $d.MediaType; pnp = $pn; partitions = $d.Partitions
-    pd = $pds[$idx]; rel = $rel[$idx]; usb = $usb; pci = $pci; volumes = $dv
+  Out-Part 'smart' ([ordered]@{
+    disk = [string]$d.Index
     ataSmart = if ($sd) { @($sd.VendorSpecific) } else { $null }
     ataThr = if ($td) { @($td.VendorSpecific) } else { $null }
     predictFailure = if ($pr) { [bool]$pr.PredictFailure } else { $null }
-  }
+  })
 }
-[ordered]@{ admin = $admin; os = (Get-CimInstance Win32_OperatingSystem).Caption; drives = $out } | ConvertTo-Json -Depth 6 -Compress
+foreach ($p in $pdl) {
+  $c = $p | Get-StorageReliabilityCounter
+  if ($c) { Out-Part 'rel' ([ordered]@{ disk = [string]$p.DeviceId; rel = [ordered]@{ Temperature = $c.Temperature; TemperatureMax = $c.TemperatureMax; Wear = $c.Wear; PowerOnHours = $c.PowerOnHours; ReadErrorsUncorrected = $c.ReadErrorsUncorrected; WriteErrorsUncorrected = $c.WriteErrorsUncorrected; StartStopCycleCount = $c.StartStopCycleCount } }) }
+}
+Out-Part 'end' $true
 `;
-const WIN_ENCODED = Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64');
+const POWERSHELL = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+const PS_ARGS = (script) => ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+
+/** Czyta wiersze JSON na bieżąco. Czeka `first` ms na listę dysków, a potem najwyżej `rest` ms na szczegóły. */
+function readParts(cmd, args, { first = 30000, rest = 20000 } = {}) {
+  return new Promise((resolve) => {
+    const parts = []; let buf = '', bad = '', done = false, timer;
+    const child = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const finish = (why) => { if (done) return; done = true; clearTimeout(timer); try { child.kill(); } catch { /* już zakończony */ } resolve({ parts, why, bad }); };
+    timer = setTimeout(() => finish('czas'), first);
+    child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (t) => {
+      if (done) return;
+      buf += t;
+      for (let i; (i = buf.indexOf('\n')) >= 0;) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        try { const o = JSON.parse(line); if (o && o.k) { parts.push(o); if (o.k === 'drives') { clearTimeout(timer); timer = setTimeout(() => finish('czas'), rest); } if (o.k === 'end') finish(''); } } catch { /* wiersz, który nie jest danymi */ }
+      }
+    });
+    child.stderr.on('data', (t) => { if (bad.length < 4000) bad += t; });
+    child.on('error', (e) => { bad = e.message; finish('start'); });
+    child.on('close', (code) => finish(code ? 'kod ' + code : ''));
+  });
+}
+
+/** Składa wiersze w jeden opis dysków dla normalizeWindows. */
+function assembleParts(parts) {
+  const root = { admin: false, os: '', drives: [] }, by = new Map();
+  for (const { k, v } of parts) {
+    if (k === 'admin') root.admin = v === true;
+    else if (k === 'os') root.os = v || '';
+    else if (k === 'drives') for (const d of arr(v)) { if (d && d.index != null) { const o = { ...d, volumes: [] }; root.drives.push(o); by.set(String(d.index), o); } }
+    else if (k === 'volumes') for (const x of arr(v)) { const d = x && by.get(String(x.disk)); if (d) d.volumes.push(x); }
+    else if (v && by.has(String(v.disk))) { const { disk, ...more } = v; Object.assign(by.get(String(disk)), more); }
+  }
+  return root;
+}
+
+/** Zapas, gdy usługa WMI nie działa: listę podaje dołączony smartctl, który pyta dyski bezpośrednio. */
+function fromSmartctl(list) {
+  return list.map(({ index, j }) => ({
+    index, model: j.model_name || j.scsi_model_name || '', manufacturer: j.scsi_vendor || '', serial: j.serial_number || '', firmware: j.firmware_version || '',
+    size: (j.user_capacity && j.user_capacity.bytes) || j.nvme_total_capacity || 0, iface: '', media: '', pnp: '', volumes: [],
+    pd: { BusType: (j.device && j.device.protocol) === 'NVMe' ? 'NVMe' : (j.device && j.device.protocol) === 'ATA' ? 'SATA' : (j.device && j.device.protocol) || '', MediaType: (j.device && j.device.protocol) === 'NVMe' || j.rotation_rate === 0 ? 'SSD' : j.rotation_rate > 0 ? 'HDD' : '', SpindleSpeed: j.rotation_rate || 0, HealthStatus: '' }
+  })).filter((d) => d.size > 0 || d.model);
+}
+async function listSmartctl() {
+  const sc = await findSmartctl(); if (!sc) return [];
+  const list = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+    const { stdout } = await run(sc.path, ['-i', '-j', `/dev/pd${index}`], { timeout: 12000 });
+    try { return { index, j: JSON.parse(stdout) }; } catch { return null; }
+  }));
+  return fromSmartctl(list.filter(Boolean));
+}
 
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const trim = (s) => (s == null ? '' : String(s).replace(/\u0000/g, '').trim());
@@ -127,6 +183,7 @@ function normalizeWindows(root) {
 // Dodatkowe dane urządzeń USB. Osobny skrypt: jeśli się nie uda, lista dysków działa jak dotąd.
 const WIN_USB_SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 function Prop($id, $key) { try { (Get-PnpDeviceProperty -InstanceId $id -KeyName $key -ErrorAction Stop).Data } catch { $null } }
 function Iso($v) { if ($v -is [datetime]) { $v.ToString('o') } else { $null } }
@@ -163,7 +220,7 @@ async function enrichUsbWindows(drives) {
   if (!idx.length) return;
   try {
     const script = WIN_USB_SCRIPT.replace('__INDEXES__', idx.join(','));
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { timeout: 20000 });
+    const { stdout } = await run(POWERSHELL, PS_ARGS(script), { timeout: 12000 });
     const j = JSON.parse(String(stdout || '').trim() || '{}');
     for (const d of drives) {
       const u = j[String(d.index)];
@@ -179,13 +236,18 @@ async function enrichUsbWindows(drives) {
 }
 
 async function listWindows() {
-  const { err, stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', WIN_ENCODED], { timeout: 45000 });
-  if (err && !stdout) throw new Error('Nie udało się odczytać listy dysków: ' + err.message);
-  let root;
-  try { root = JSON.parse(stdout.trim()); } catch (e) { throw new Error('Nieczytelna odpowiedź PowerShell: ' + e.message); }
+  const { parts, why, bad } = await readParts(POWERSHELL, PS_ARGS(WIN_SCRIPT));
+  const root = assembleParts(parts);
+  if (!root.drives.length) {
+    root.drives = await listSmartctl();
+    if (!root.drives.length && !parts.some((p) => p.k === 'drives')) {
+      console.error('Lista dysków:', why, bad.slice(0, 1500));
+      throw new Error(why === 'czas' ? 'Windows nie odpowiedział na pytanie o dyski. Uruchom komputer ponownie i spróbuj jeszcze raz.' : 'Windows nie podał listy dysków. Uruchom program jako administrator.');
+    }
+  }
   const drives = normalizeWindows(root);
-  await enrichUsbWindows(drives);
-  return { drives, admin: !!root.admin, os: root.os || '' };
+  if (!why) await enrichUsbWindows(drives);
+  return { drives, admin: root.admin, os: root.os, partial: !!why };
 }
 
 // ─────────────── Linux ───────────────
@@ -325,4 +387,4 @@ async function listDrives(opts = {}) {
   return { ...r, smartctl: sc };
 }
 
-module.exports = { listDrives, readSmart, normalizeWindows, parseLsblk, sysIds, findSmartctl, WIN_SCRIPT };
+module.exports = { listDrives, readSmart, normalizeWindows, parseLsblk, sysIds, findSmartctl, readParts, assembleParts, fromSmartctl, WIN_SCRIPT };
