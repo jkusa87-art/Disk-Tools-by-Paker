@@ -23,3 +23,4 @@ contextBridge.exposeInMainWorld('paker', {
   onProgress: (cb) => ipcRenderer.on('job:progress', (_e, p) => cb(p)),
   onState: (cb) => ipcRenderer.on('job:state', (_e, p) => cb(p))
 });
+contextBridge.exposeInMainWorld('pakerFolder', (a) => ipcRenderer.invoke('paker-folder', a));

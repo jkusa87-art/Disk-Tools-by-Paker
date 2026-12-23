@@ -3,6 +3,7 @@ process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '32';   // g�
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const saveDir = require('./paker-folder')('Narzędzia dysków', 'Disk Tools'); // Pobrane/Paker/<nazwa>, do zmiany w ustawieniach
 const { spawn } = require('child_process');
 
 const drivesLib = require('./lib/drives');
@@ -202,7 +203,7 @@ ipcMain.handle('surface:run', (_e, o) => runJob('surface', async (ctl, progress)
 ipcMain.handle('report:save', async (_e, { format, data }) => {
   const ext = { html: 'html', json: 'json', csv: 'csv' }[format] || 'html';
   const name = `Raport-dysku-${new Date().toISOString().slice(0, 10)}.${ext}`;
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(saveDir(), name), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
   const body = format === 'json' ? JSON.stringify(data, null, 2) : format === 'csv' ? report.benchCsv(data.benchmark) : report.buildHtml(data);
   await fs.promises.writeFile(r.filePath, body, 'utf8');

@@ -50,3 +50,5 @@ html.paker-bar body>header,html.paker-bar body>div>header,html.paker-bar #app>he
 #paker-lang-pop .pl-g{align-items:center;justify-content:center;border-color:transparent}
 @media print{#paker-lang,#paker-lang-pop{display:none}
 }
+
+#paker-set .ps-dir{display:flex;gap:6px}#paker-set .ps-dir button{height:40px;box-sizing:border-box;padding:0 10px;border:1px solid rgba(127,127,127,.4);border-radius:9px;background:transparent;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}#paker-set .ps-dir button:hover:enabled{background:rgba(127,127,127,.18)}#paker-set .ps-dir .ps-path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;direction:rtl;unicode-bidi:plaintext}#paker-set .ps-dir .ps-path:disabled{cursor:default}

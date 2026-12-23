@@ -1,5 +1,5 @@
-# Disk Tools by Paker 0.2.28
+# Disk Tools by Paker 0.2.29
 
-Naprawiony błąd „Nie udało się odczytać listy dysków”. Program nie czeka już na najwolniejszą odpowiedź Windows: pokazuje dyski od razu, a szczegóły dodaje, gdy przyjdą. Jeśli usługa Windows nie odpowiada wcale, listę podaje dołączony smartctl.
+**Jeden folder na pliki.** Program domyślnie zapisuje w `Pobrane/Paker/Narzędzia dysków`. Inny folder wybierzesz w ustawieniach. Pliki zapisane wcześniej zostają tam, gdzie są.
 
-Fixed the “Could not read the disk list” error. The program no longer waits for the slowest Windows answer, and falls back to the bundled smartctl when the Windows service does not respond.
+**One folder for your files.** The program saves to `Downloads/Paker/Disk Tools` by default. You can choose another folder in the settings. Files saved earlier stay where they are.

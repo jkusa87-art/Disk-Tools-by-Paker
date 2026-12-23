@@ -1,7 +1,7 @@
 {
   "name": "disk-tools-by-paker",
   "productName": "Disk Tools by Paker",
-  "version": "0.2.28",
+  "version": "0.2.29",
   "description": "Disk Tools by Paker – sprawdzi każdy dysk",
   "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",
@@ -22,7 +22,7 @@
     "productName": "Disk Tools by Paker",
     "files": [
       "main.js",
-      "preload.js",
+      "paker-folder.js", "preload.js",
       "lib/**",
       "renderer/**",
       "build/icon.png"
