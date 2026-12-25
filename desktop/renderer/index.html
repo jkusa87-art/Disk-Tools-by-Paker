@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://pakersoft.com https://jkusa87-art.github.io; connect-src 'self' https://pakersoft.com https://jkusa87-art.github.io">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://pakersoft.com https://jkusa87-art.github.io; frame-src https://pakersoft.com; connect-src 'self' https://pakersoft.com https://jkusa87-art.github.io">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Disk Tools by Paker</title>
   <link rel="stylesheet" href="style.css">
@@ -14,13 +14,14 @@
     <div class="brand">
       <img id="logo" class="logo" src="frames/f0.png" alt="">
       <div>
-        <h1>Disk Tools <span>by Paker</span></h1>
+        <h1 data-notr><i id="appName">Disk Tools</i> <span>by Paker</span></h1>
         <p class="tag">sprawdzi każdy dysk</p>
       </div>
     </div>
     <div class="actions">
       <select id="lang" aria-label="Language" data-notr></select>
       <button id="btnRefresh" title="Odczytaj listę dysków ponownie">Odśwież dyski</button>
+      <button id="howTo" type="button">Jak to działa</button>
       <button id="btnSite" title="Strona programu">Strona programu</button>
     </div>
   </header>

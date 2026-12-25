@@ -1,5 +1,7 @@
-# Disk Tools by Paker 0.2.30
+# Disk Tools by Paker 0.2.31
 
-Pasek na dole ma pełny napis „Zobacz na PakerSoft.com” w języku programu, a w wąskim oknie „PakerSoft.com”. Widać go także na telefonie trzymanym bokiem.
+Nowy przycisk „Jak to działa”: krótkie instrukcje do obejrzenia lub przeczytania, na prawdziwych ekranach programu. Pokazują, jak sprawdzić dysk, wykryć fałszywy pendrive, zmierzyć prędkość i zapisać raport.
 
-The bar at the bottom now says “See on PakerSoft.com” in the program’s language, or “PakerSoft.com” in a narrow window. It also stays visible on a phone held sideways.
+Poprawione: wyniki testów, ocena dysku i dane SMART są teraz przetłumaczone na 14 języków (wcześniej wiele z nich było tylko po polsku).
+
+New “How it works” button: short guides made with the app's real screens. Fixed: test results, the drive assessment and SMART data are now translated into 14 languages.

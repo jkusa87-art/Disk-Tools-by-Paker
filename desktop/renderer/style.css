@@ -131,3 +131,14 @@ canvas { width: 100%; display: block; }
 
 header select{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;padding:6px 8px;font:inherit}
 header select option{color:#000}
+
+/* instrukcja „Jak to działa” – nad belką (1500) i ikonami (2000) */
+.guide{position:fixed;inset:0;z-index:2100;display:flex;align-items:center;justify-content:center;padding:10px;background:#000a}
+.gbox{width:min(960px,100%);height:min(700px,100%);display:flex;flex-direction:column;padding:8px 10px 10px;border-radius:14px;background:#f3f6fc;color:#18202f}
+.ghead{display:flex;align-items:center;justify-content:space-between;padding:0 4px 4px}
+.ghead .gx{width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:inherit;font-size:24px;line-height:1;cursor:pointer}
+.ghead .gx:hover,.ghead .gx:focus-visible{background:#8883}
+.gbox iframe{flex:1;min-height:0;width:100%;border:0;border-radius:8px}
+.gbox p{margin:auto;padding:20px;text-align:center}
+:root[data-theme="dark"] .gbox{background:#141b2b;color:#e7ecf6}
+#appName{font-style:normal}

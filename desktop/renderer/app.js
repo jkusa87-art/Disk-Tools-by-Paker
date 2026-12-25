@@ -2,6 +2,10 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const T = (s) => (window.T ? window.T(s) : s);
+  // nazwa w języku programu
+  $('#appName').textContent = ({"pl": "Narzędzia dysków", "en": "Disk Tools", "de": "Laufwerkstools", "fr": "Outils disque", "es": "Herramientas de disco", "it": "Strumenti disco", "pt": "Ferramentas de disco", "nl": "Schijfhulpmiddelen", "cs": "Diskové nástroje", "sk": "Diskové nástroje", "uk": "Інструменти дисків", "ru": "Инструменты дисков", "tr": "Disk Araçları", "zh": "磁盘工具"})[window.PakerI18n ? window.PakerI18n.lang : 'pl'] || 'Disk Tools';
+  document.title = $('#appName').textContent + ' by Paker';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ───────── formatowanie ─────────
@@ -207,8 +211,8 @@
     const okKeys = Object.keys(KEYNAME).filter((k) => lvOf[k] === 'good');
     const noData = Object.keys(KEYNAME).filter((k) => lvOf[k] === 'info');
     const verdict = [];
-    if (okKeys.length) verdict.push(`<li class="good"><b>${problems.some((f) => f.level !== 'info') ? 'Pozostałe kontrole w porządku' : 'Wszystkie kontrole w porządku'}</b><small>${okKeys.map((k) => KEYNAME[k]).join(', ')}</small></li>`);
-    if (noData.length) verdict.push(`<li class="info"><b>Dysk nie podaje</b><small>${noData.map((k) => KEYNAME[k]).join(', ')}</small></li>`);
+    if (okKeys.length) verdict.push(`<li class="good"><b>${problems.some((f) => f.level !== 'info') ? 'Pozostałe kontrole w porządku' : 'Wszystkie kontrole w porządku'}</b><small>${okKeys.map((k) => T(KEYNAME[k])).join(', ')}</small></li>`);
+    if (noData.length) verdict.push(`<li class="info"><b>Dysk nie podaje</b><small>${noData.map((k) => T(KEYNAME[k])).join(', ')}</small></li>`);
     $('#infoBody').innerHTML = `
       <div class="panel hero">
         <div class="ring" data-ring="${col},${score}"><b>${info.score == null ? '—' : score}</b></div>
@@ -574,7 +578,7 @@
     if (r.bench) parts.push('pomiar prędkości');
     if (r.slc) parts.push('test wypełnienia SLC');
     if (r.surface) parts.push('skan powierzchni');
-    $('#repSummary').textContent = parts.length ? `W raporcie: ${parts.join(', ')}.` : 'Nie wykonano jeszcze żadnych testów. Raport będzie zawierał to, co zostało zmierzone w tej sesji.';
+    $('#repSummary').textContent = parts.length ? `W raporcie: ${parts.map(T).join(', ')}.` : 'Nie wykonano jeszcze żadnych testów. Raport będzie zawierał to, co zostało zmierzone w tej sesji.';
   }
 
   async function saveReport(format) {
@@ -615,4 +619,24 @@
 
   bind();
   refreshDrives(false);
+})();
+
+/* instrukcja „Jak to działa” (wspólna dla programów: pakersoft.com/pomoc) */
+(function () {
+  var b = document.getElementById('howTo'); if (!b) return;
+  var T = window.T || function (s) { return s; }, root = document.documentElement;
+  b.addEventListener('click', function () {
+    var title = T('Jak to działa'), off = !navigator.onLine, d = document.createElement('div'), g = { cap: 1, bench: 2, slc: 2, trim: 2, surface: 3, report: 4 }[document.querySelector('#tabs .on').dataset.tab] || 0;
+    d.className = 'guide'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', title); d.setAttribute('data-notr', '');
+    d.innerHTML = '<div class="gbox"><div class="ghead"><b></b><button type="button" class="gx">×</button></div></div>';
+    d.querySelector('b').textContent = title; var x = d.querySelector('.gx'); x.title = x.ariaLabel = T('Zamknij');
+    var f = document.createElement(off ? 'p' : 'iframe'); f.title = title;
+    if (off) f.textContent = T('Do obejrzenia instrukcji potrzebny jest internet.');
+    else f.src = 'https://pakersoft.com/pomoc/?app=disk-tools&embed=1&g=' + g + '&lang=' + ((window.PakerI18n && PakerI18n.lang) || 'pl') + '&theme=' + (root.dataset.theme || 'light');
+    d.firstChild.appendChild(f);
+    function close() { d.remove(); document.removeEventListener('keydown', key); b.focus(); }
+    function key(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', key); d.addEventListener('click', function (e) { if (e.target === d || e.target === x) close(); });
+    document.body.appendChild(d); x.focus();
+  });
 })();
