@@ -8,6 +8,7 @@
   <a href="https://github.com/jkusa87-art/Disk-Tools-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Disk-Tools-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencja-GPL%20v3-green?style=for-the-badge" alt="GPL v3"></a>
   <img src="https://img.shields.io/badge/działa%20na-Windows%20%7C%20Linux-blue?style=for-the-badge" alt="Windows | Linux">
+  <a href="https://pakersoft.com/pomoc/?app=disk-tools&lang=pl"><img src="https://img.shields.io/badge/instrukcja-jak%20to%20działa-7c3aed?style=for-the-badge" alt="Instrukcja: jak to działa"></a>
   <a href="https://pakersoft.com/?app=disk-tools"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
@@ -30,6 +31,16 @@ Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego po
 
 Wszystkie programy zainstalujesz i zaktualizujesz jednym kliknięciem w **[Menedżerze Paker](https://github.com/jkusa87-art/Paker-Menedzer)**.
 
+## 🎬 Jak to działa
+
+Krótkie animowane instrukcje krok po kroku, do obejrzenia albo przeczytania: **[zobacz wszystkie](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl)**.
+
+- [Sprawdź, czy dysk jest zdrowy](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl&g=0)
+- [Wykryj fałszywy pendrive](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl&g=1)
+- [Zmierz prędkość](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl&g=2)
+- [Poszukaj uszkodzonych miejsc](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl&g=3)
+- [Zapisz raport](https://pakersoft.com/pomoc/?app=disk-tools&lang=pl&g=4)
+
 ## 💬 Uwagi i pomysły
 
 Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosową](https://pakersoft.com/feedback/index.html#app=disk-tools&lang=pl)**. Możesz też pisać na pakersoft@gmail.com.
@@ -50,7 +61,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
   <a href="https://pakersoft.com/?app=radio"><img src="https://pakersoft.com/banner/radio.png" width="48" height="48" alt="Radio by Paker" title="Radio by Paker"></a>
   <a href="https://pakersoft.com/?app=iptv"><img src="https://pakersoft.com/banner/iptv.png" width="48" height="48" alt="IPTV by Paker" title="IPTV by Paker"></a>
   <a href="https://pakersoft.com/?app=wifi-scanner"><img src="https://pakersoft.com/banner/wifi-scanner.png" width="48" height="48" alt="Skaner Wi-Fi by Paker" title="Skaner Wi-Fi by Paker"></a>
-  <a href="https://pakersoft.com/?app=remote"><img src="https://pakersoft.com/banner/remote.png" width="48" height="48" alt="Pomoc Zdalna by Paker" title="Pomoc Zdalna by Paker"></a>
+  <a href="https://pakersoft.com/?app=remote"><img src="https://pakersoft.com/banner/remote.png" width="48" height="48" alt="Pomoc i Dostęp Zdalny by Paker" title="Pomoc i Dostęp Zdalny by Paker"></a>
   <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="HardCheck by Paker" title="HardCheck by Paker"></a>
   <a href="https://pakersoft.com/?app=qr"><img src="https://pakersoft.com/banner/qr.png" width="48" height="48" alt="QR Skaner i Generator by Paker" title="QR Skaner i Generator by Paker"></a>
 </p>
