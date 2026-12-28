@@ -1,6 +1,7 @@
 'use strict';
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '32';   // głęboka kolejka I/O w benchmarku
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const fs = require('fs');
 const path = require('path');
 const saveDir = require('./paker-folder')('Narzędzia dysków', 'Disk Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
