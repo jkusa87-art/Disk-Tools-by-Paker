@@ -30,6 +30,8 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 
 Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego.
 
+Jeśli komunikat mówi wprost o wirusie, nie instaluj programu i napisz do nas. **[Masz ostrzeżenie albo problem? Zajrzyj tutaj](https://pakersoft.com/ostrzezenie/)**.
+
 Wszystkie programy zainstalujesz i zaktualizujesz jednym kliknięciem w **[Menedżerze Paker](https://github.com/jkusa87-art/Paker-Menedzer)**.
 
 ## 🎬 Jak to działa

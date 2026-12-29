@@ -30,6 +30,8 @@ Always the latest version. Free, no account needed.
 
 Windows may show a SmartScreen warning because the files have no paid digital signature.
 
+If the message clearly says it is a virus, do not install the program and write to us. **[Got a warning or a problem? Look here](https://pakersoft.com/ostrzezenie/?lang=en)**.
+
 Install and update every program with one click in **[Paker App Manager](https://github.com/jkusa87-art/Paker-Menedzer)**.
 
 ## 🎬 How it works
