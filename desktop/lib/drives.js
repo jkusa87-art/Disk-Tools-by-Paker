@@ -7,6 +7,7 @@ const path = require('path');
 const smartLib = require('./smart');
 const { toolPath } = require('./tools');
 const ids = require('./usbids');
+const { wrap } = require('./stary-ps'); // PowerShell 2.0 w Windows 7
 
 const run = (cmd, args, opts = {}) => new Promise((resolve) => {
   execFile(cmd, args, { windowsHide: true, timeout: opts.timeout || 20000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' },
@@ -236,7 +237,7 @@ async function enrichUsbWindows(drives) {
 }
 
 async function listWindows() {
-  const { parts, why, bad } = await readParts(POWERSHELL, PS_ARGS(WIN_SCRIPT));
+  const { parts, why, bad } = await readParts(POWERSHELL, PS_ARGS(wrap(WIN_SCRIPT, { parent: true })));
   const root = assembleParts(parts);
   if (!root.drives.length) {
     root.drives = await listSmartctl();

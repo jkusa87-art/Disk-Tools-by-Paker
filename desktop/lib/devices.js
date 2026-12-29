@@ -4,6 +4,7 @@
 // - SimDevice: symulacja prawdziwych i fałszywych nośników (testy automatyczne i tryb demo).
 
 const fs = require('fs');
+const path = require('path');
 const { TestFiles } = require('./test-files');
 const { SECTOR } = require('./pattern');
 
@@ -149,10 +150,32 @@ class FsDevice {
   }
 }
 
+/* Node w wydaniu dla starszych Windows nie ma statfs – pytamy Windows wprost (GetDiskFreeSpaceEx). Folder idzie zmienną środowiskową, nie w treści skryptu. */
+const FREE_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+public static class PakerFree {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool GetDiskFreeSpaceExW(string dir, out ulong mine, out ulong total, out ulong free);
+  public static string Of(string dir) { ulong m, t, f; return GetDiskFreeSpaceExW(dir, out m, out t, out f) ? m + " " + t : "x"; }
+}
+'@
+[PakerFree]::Of($env:PAKER_DIR)
+`;
+function freeSpaceOld(dir) {
+  const exe = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return new Promise((resolve, reject) => require('child_process').execFile(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(FREE_SCRIPT, 'utf16le').toString('base64')],
+    { windowsHide: true, timeout: 30000, encoding: 'utf8', env: { ...process.env, PAKER_DIR: /[\\/]$/.test(dir) ? dir : dir + '\\' } }, (err, out) => {
+      const m = /^(\d+) (\d+)$/.exec(String(out || '').trim());
+      if (err || !m) reject(new Error('Nie można odczytać wolnego miejsca.')); else resolve({ free: Number(m[1]), total: Number(m[2]) });
+    }));
+}
+
 // Wolne miejsce woluminu zawierającego folder (bajty). Node ≥ 18.15.
 async function freeSpace(dir) {
+  if (!fs.promises.statfs && process.platform === 'win32') return freeSpaceOld(dir);
   const s = await fs.promises.statfs(dir);
   return { free: Number(s.bavail) * Number(s.bsize), total: Number(s.blocks) * Number(s.bsize) };
 }
 
-module.exports = { SimDevice, FsDevice, freeSpace, SECTOR };
+module.exports = { SimDevice, FsDevice, freeSpace, freeSpaceOld, FREE_SCRIPT, SECTOR };

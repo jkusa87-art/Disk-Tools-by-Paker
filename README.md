@@ -25,6 +25,7 @@ Zawsze najnowsza wersja. Za darmo i bez konta.
 | System | Plik |
 |---|---|
 | **Windows 10 i 11** | [`DiskTools-Windows.exe`](https://github.com/jkusa87-art/Disk-Tools-by-Paker/releases/latest/download/DiskTools-Windows.exe) |
+| **Windows 7, 8.1 i komputery 32-bitowe** (wersja testowa) | [`DiskTools-Windows7.exe`](https://github.com/jkusa87-art/Disk-Tools-by-Paker/releases/latest/download/DiskTools-Windows7.exe) |
 | **Linux** | [`DiskTools-Linux.AppImage`](https://github.com/jkusa87-art/Disk-Tools-by-Paker/releases/latest/download/DiskTools-Linux.AppImage) |
 
 Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego podpisu cyfrowego.

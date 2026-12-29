@@ -677,7 +677,7 @@
   var parts = function (s) { return (/^v?(\d+)\.(\d+)\.(\d+)/.exec(s || '') || []).slice(1).map(Number); };
   function newer(a, b) { a = parts(a); b = parts(b); if (a.length < 3 || b.length < 3) return false; for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; }
   function mine() { var v = opt.wersja || window.PakerVersion || ''; try { if (!v && A && typeof A.version === 'function') v = A.version(); } catch (e) { /* starszy program */ } if (!v) { var e = /Gecko\)(?: \S+)*? \S+\/(\d+\.\d+\.\d+)\S* Chrome\/\S+ (?:\S+ )*?Electron\//.exec(ua); v = e ? e[1] : ''; } v = parts(String(v)); return v.length === 3 ? v.join('.') : ''; }
-  var os = /; wv\)/.test(ua) || A ? 'android' : /Windows/.test(ua) ? 'windows' : /Mac OS X/.test(ua) ? 'mac' : 'linux';
+  var os = /; wv\)/.test(ua) || A ? 'android' : /Windows/.test(ua) ? (/ Electron\/22\./.test(ua) ? 'windows7' : 'windows') : /Mac OS X/.test(ua) ? 'mac' : 'linux';
   function go(url) {
     /* Android: Menedżer aplikacji Paker instaluje bez pobierania pliku ręcznie; gdy go nie ma – plik z wydania */
     try { if (os === 'android' && A && typeof A.openManager === 'function' && A.openManager()) return; } catch (e) { /* brak Menedżera */ }

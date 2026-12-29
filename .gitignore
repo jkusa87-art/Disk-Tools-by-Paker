@@ -4,3 +4,5 @@ desktop/vendor/linux/
 smartmontools-src/
 desktop/dist/
 *.log
+desktop/dist-win7/
+desktop/vendor/win7/
