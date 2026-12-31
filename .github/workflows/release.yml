@@ -91,6 +91,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Pop-Location
           Copy-Item "desktop\installer\DiskTools-Setup-$v.exe" DiskTools-Windows.exe
+      - name: Aktualizacja otwartego programu
+        shell: pwsh
+        run: |
+          node tests/wznowienie.cjs; if ($LASTEXITCODE) { throw 'zapis pracy' }
+          ./tests/wznowienie.ps1 -Setup DiskTools-Windows.exe -Exe "$env:ProgramFiles\Disk Tools by Paker\Disk Tools by Paker.exe"
       - uses: actions/upload-artifact@v4
         with: { name: windows-installer, path: DiskTools-Windows.exe }
   # Osobne wydanie 32-bitowe dla starszych Windows (7, 8.1 i nowsze). Wersja testowa: maszyny z Windows 7 tu nie ma.

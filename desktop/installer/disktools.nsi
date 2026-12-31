@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Disk Tools by Paker"
 !define EXE "Disk Tools by Paker.exe"
 !ifndef VERSION
-  !define VERSION "0.2.34"
+  !define VERSION "0.2.35"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
@@ -41,6 +41,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !endif
 !include "nsDialogs.nsh"
 !include "skroty.nsh"
+!include "wznowienie.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -250,6 +251,7 @@ Section "Program" SecMain
   SectionIn RO
   SetShellVarContext all
   ; zamknij działającą wersję (aktualizacja)
+  !insertmacro PakerZapiszPrace "Disk Tools by Paker"
   nsExec::Exec 'taskkill /im "${EXE}" /f'
   Sleep 400
   ; folder instalacji zawsze kończy się na „Disk Tools by Paker” – odinstalowanie nie usunie cudzych plików

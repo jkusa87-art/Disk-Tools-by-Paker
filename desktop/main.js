@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
    administratora: żaden się wtedy nie uruchamia i program zamyka się po 2 sekundach. Izolacja zostaje włączona. */
 if (process.platform === 'win32') process.env.__COMPAT_LAYER = 'RunAsInvoker';
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
+const idle = require('./zajete.js'); // przed pierwszym ipcMain.handle
 const fs = require('fs');
 const path = require('path');
 const saveDir = require('./paker-folder')('Narzędzia dysków', 'Disk Tools'); // Pulpit/Paker/<nazwa>, do zmiany w ustawieniach
@@ -234,6 +235,8 @@ else {
   app.whenReady().then(() => {
     store = createStore(app.getPath('userData'));
     createWindow();
+    const work = require('./praca.js')({ app, window: () => win, idle, may: () => !job }); work.restore(); // aktualizacja otwartego programu
+    require('./wznowienie.js')(app, work.save);
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => { if (job) job.ctl.cancelled = true; if (process.platform !== 'darwin') app.quit(); });

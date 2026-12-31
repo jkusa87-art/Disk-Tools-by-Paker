@@ -504,15 +504,17 @@
     state.live.slc = { x: [], y: [] }; drawSlcLive();
     await guard('slc', async () => {
       const r = await window.paker.runFill({ dir: $('#slcVol').value, gib: Number($('#slcGiB').value) });
-      state.res.slc = r;
+      state.res.slc = r; renderSlc(r);
+      state.live.slc = null;
+    }, $('#slcPanel'));
+  }
+  function renderSlc(r) {
       const a = r.analysis, G = 1073741824;
       const hl = [], vl = [];
       if (a.burstMBps) hl.push({ y: a.burstMBps, color: '#43a047', label: `szczyt ${Math.round(a.burstMBps)} MB/s` });
       if (a.cacheBytes != null) { vl.push({ x: a.cacheBytes / G, color: '#e53935', label: `koniec bufora ≈ ${fn(a.cacheBytes / G, 1)} GiB` }); hl.push({ y: a.sustainedMBps, color: '#e53935', label: `po buforze ${Math.round(a.sustainedMBps)} MB/s` }); }
       chart($('#slcChart'), [{ x: r.samples.map((s) => s.bytes / G), y: r.samples.map((s) => s.mbps), color: '#00a692' }], { xFmt: (v) => v.toFixed(0) + ' GiB', hlines: hl, vlines: vl });
       $('#slcText').textContent = (r.cancelled ? 'Zatrzymano wcześniej. ' : '') + (r.error ? `Zapis przerwany (${r.error.code}). ` : '') + a.text;
-      state.live.slc = null;
-    }, $('#slcPanel'));
   }
 
   // ───────── skan powierzchni ─────────
@@ -540,13 +542,20 @@
   async function runSurface() {
     const d = cur();
     if (!d) return;
-    $('#surfPanel').hidden = false; $('#surfResult').innerHTML = '';
-    $('#surfLegend').innerHTML = MS_NAMES.map((n, i) => `<span class="lg${i}">${n}</span>`).join('');
-    $$('#surfLegend span').forEach((s, i) => s.style.setProperty('--c', MS_COL[i]));
+    openSurface();
     state.live.surf = { cells: new Array(400).fill(null), x: [], y: [] };
     await guard('surface', async () => {
       const r = await window.paker.runSurface({ driveId: d.id, block: Number($('#surfBlock').value), stride: Number($('#surfStride').value) });
-      state.res.surface = r;
+      state.res.surface = r; renderSurface(r);
+      state.live.surf = null;
+    }, $('#surfResult'));
+  }
+  function openSurface() {
+    $('#surfPanel').hidden = false; $('#surfResult').innerHTML = '';
+    $('#surfLegend').innerHTML = MS_NAMES.map((n, i) => `<span class="lg${i}">${n}</span>`).join('');
+    $$('#surfLegend span').forEach((s, i) => s.style.setProperty('--c', MS_COL[i]));
+  }
+  function renderSurface(r) {
       drawMap(r.cells);
       chart($('#surfChart'), [{ x: r.speedSeries.map((_, i) => i / r.speedSeries.length * 100), y: r.speedSeries, color: '#00a692' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
       $('#surfResult').innerHTML = `<div class="verdict ${r.verdict.level}">${esc((r.cancelled ? 'Zatrzymano. ' : '') + r.verdict.text)}</div>
@@ -555,8 +564,6 @@
         <div class="card"><div class="k">Najdłuższy odczyt</div><div class="v">${fn(r.maxMs, 0)} <small>ms</small></div></div>
         <div class="card"><div class="k">Nieczytelne bloki</div><div class="v">${r.errorCount}</div></div></div>
         <div class="panel tbl"><table><tr>${MS_NAMES.map((n) => `<th>${n}</th>`).join('')}</tr><tr>${r.buckets.map((x) => `<td class="num">${x}</td>`).join('')}</tr></table></div>`;
-      state.live.surf = null;
-    }, $('#surfResult'));
   }
 
   // ───────── raport ─────────
@@ -617,8 +624,19 @@
     window.addEventListener('resize', () => { if (state.live.cap) drawCapLive(); if (state.live.slc) drawSlcLive(); });
   }
 
+  /* aktualizacja otwartego programu (praca.js): wyniki testów, wybrany dysk i zakładka wracają po ponownym uruchomieniu */
+  window.pakerZapiszPrace = () => (state.running ? false : { sel: state.sel, tab: $('#tabs .on').dataset.tab, res: state.res });
+  window.pakerWroc = async (k) => {
+    await first;
+    if (state.drives.some((d) => d.id === k.sel) && k.sel !== state.sel) { state.sel = k.sel; renderDriveList(); onSelect(); }
+    state.res = k.res || {}; $(`#tabs button[data-tab="${k.tab}"]`)?.click();
+    const show = (id, f) => { const t = $('#tab-' + id), was = t.hidden; t.hidden = false; try { f(); } finally { t.hidden = was; } }, r = state.res; // wykres mierzy szerokość widocznej zakładki
+    if (r.cap) show('cap', () => renderCap(r.cap)); if (r.bench) show('bench', () => renderBench(r.bench));
+    if (r.slc) show('slc', () => { $('#slcPanel').hidden = false; renderSlc(r.slc); }); if (r.surface) show('surface', () => { openSurface(); renderSurface(r.surface); });
+  };
+
   bind();
-  refreshDrives(false);
+  const first = refreshDrives(false);
 })();
 
 /* instrukcja „Jak to działa” (wspólna dla programów: pakersoft.com/pomoc) */
