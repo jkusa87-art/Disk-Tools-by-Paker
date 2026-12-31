@@ -1,9 +1,6 @@
 'use strict';
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '32';   // głęboka kolejka I/O w benchmarku
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
-/* Program działa jako administrator, a jego odizolowane procesy okna mają obniżone uprawnienia. Bez tego Windows może żądać dla nich ponownej zgody
-   administratora: żaden się wtedy nie uruchamia i program zamyka się po 2 sekundach. Izolacja zostaje włączona. */
-if (process.platform === 'win32') process.env.__COMPAT_LAYER = 'RunAsInvoker';
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const idle = require('./zajete.js'); // przed pierwszym ipcMain.handle
 const fs = require('fs');
@@ -223,13 +220,13 @@ ipcMain.handle('admin:relaunch', () => {
   if (process.platform !== 'win32') return { ok: false, message: 'Uruchom program poleceniem sudo (np. sudo ./DiskTools-Linux.AppImage --no-sandbox).' };
   const exe = process.execPath.replace(/'/g, "''");
   const ps = `Start-Sleep -Milliseconds 900; Start-Process -FilePath '${exe}' -Verb RunAs`;
-  const env = { ...process.env }; delete env.__COMPAT_LAYER; // tu zgoda administratora ma się pojawić
-  spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true, env }).unref();
+  spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   setTimeout(() => app.exit(0), 150);
   return { ok: true };
 });
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (require('./administrator.js')({ app, dialog, name: 'Disk Tools by Paker' })) app.exit(0);
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {

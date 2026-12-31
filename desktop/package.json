@@ -24,7 +24,7 @@
       "main.js",
       "wznowienie.js",
       "zajete.js",
-      "praca.js",
+      "praca.js", "administrator.js",
       "menu-pol.js",
       "paker-folder.js", "preload.js",
       "lib/**",
@@ -34,7 +34,7 @@
     "win": {
       "target": "dir",
       "icon": "build/icon.ico",
-      "requestedExecutionLevel": "requireAdministrator",
+      "requestedExecutionLevel": "asInvoker",
       "extraResources": [
         {
           "from": "vendor/win",

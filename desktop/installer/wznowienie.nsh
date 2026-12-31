@@ -1,9 +1,25 @@
 ﻿; Standard aktualizacji rodziny Paker (desktop/wznowienie.js): otwarty program sam zapisuje pracę i się zamyka, a po aktualizacji wraca z tym samym.
 ; Gdy odmówi (trwa pobieranie, nagranie, zapis na dysk albo praca nie mieści się w kopii), nic nie jest zabijane.
+; Lista procesów prosto z Windows: szybciej i pewniej niż przez tasklist, który zależy od usługi WMI.
 !macro PakerCzyDziala NAZWA ; $3 = "0", gdy program działa
-  nsExec::ExecToStack '"$SYSDIR\cmd.exe" /c tasklist /FI "IMAGENAME eq ${NAZWA}.exe" /FO CSV /NH | find /I ".exe"'
-  Pop $3
-  Pop $4
+  StrCpy $3 1
+  System::Call 'kernel32::CreateToolhelp32Snapshot(i 2, i 0) p.r4'
+  ${If} $4 = -1
+    StrCpy $3 0 ; nie wiadomo: traktujemy jak otwarty, niczego nie zabijamy
+  ${Else}
+    System::Call '*(i 556, i 0, i 0, i 0, i 0, i 0, i 0, i 0, i 0, &w260 "") p.r5'
+    System::Call 'kernel32::Process32FirstW(p r4, p r5) i.r6'
+    ${While} $6 <> 0
+      System::Call '*$5(i, i, i, i, i, i, i, i, i, &w260 .r7)'
+      ${If} $7 == "${NAZWA}.exe"
+        StrCpy $3 0
+        ${ExitWhile}
+      ${EndIf}
+      System::Call 'kernel32::Process32NextW(p r4, p r5) i.r6'
+    ${EndWhile}
+    System::Free $5
+    System::Call 'kernel32::CloseHandle(p r4)'
+  ${EndIf}
 !macroend
 !macro PakerZapiszPrace NAZWA
   SetShellVarContext all
