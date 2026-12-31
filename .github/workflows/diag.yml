@@ -6,7 +6,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: npm install --prefix desktop --no-audit --no-fund
+      - run: npm install --no-audit --no-fund
+        working-directory: desktop
       - run: |
           $env:PAKER_WZNOWIENIE = "$env:RUNNER_TEMP\p"
           node -e "require('child_process').spawnSync(require('./desktop/node_modules/electron'),['--no-sandbox','diag.cjs'],{stdio:'inherit'})"
