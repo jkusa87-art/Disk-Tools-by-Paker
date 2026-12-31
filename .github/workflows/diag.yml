@@ -1,0 +1,12 @@
+name: diag
+on: { push: { branches: ['diag-*'] } }
+jobs:
+  d:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --prefix desktop --no-audit --no-fund
+      - run: |
+          $env:PAKER_WZNOWIENIE = "$env:RUNNER_TEMP\p"
+          node -e "require('child_process').spawnSync(require('./desktop/node_modules/electron'),['--no-sandbox','diag.cjs'],{stdio:'inherit'})"
