@@ -27,7 +27,7 @@ let win = null, store = null, state = { drives: [], admin: false }, job = null, 
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240, height: 860, minWidth: 900, minHeight: 620, backgroundColor: '#455a64',
+    width: 1240, height: 860, minWidth: 900, minHeight: 620, backgroundColor: '#f6f7fa',
     title: 'Disk Tools by Paker', icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });

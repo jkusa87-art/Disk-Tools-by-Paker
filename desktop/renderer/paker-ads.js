@@ -83,12 +83,12 @@
   var css = document.createElement(opt.css ? 'link' : 'style');
   if (opt.css) { css.rel = 'stylesheet'; css.href = opt.css; }
   else css.textContent =
-    '#paker-fb{position:fixed;right:10px;bottom:9px;z-index:5;box-sizing:border-box;height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(128,128,128,.6);border-radius:99px;font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}#paker-fb[hidden]{display:none}#paker-fb:focus-visible{outline:2px solid var(--brand,#f08a24);outline-offset:2px}@media (max-width:640px){#paker-fb{padding:0 9px}#paker-fb span{display:none}}@media print{#paker-fb{display:none}}' +
+    '#paker-fb{position:fixed;right:10px;bottom:9px;z-index:5;box-sizing:border-box;height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;border:1px solid rgba(128,128,128,.6);border-radius:99px;font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap}#paker-fb[hidden]{display:none}#paker-fb:focus-visible{outline:2px solid var(--brand,#f97316);outline-offset:2px}@media (max-width:640px){#paker-fb{padding:0 9px}#paker-fb span{display:none}}@media print{#paker-fb{display:none}}' +
     '#paker-ad{position:fixed;left:0;right:0;bottom:0;z-index:4;height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;' +
     'border-top:1px solid rgba(128,128,128,.35);font-size:14px;text-decoration:none;white-space:nowrap;overflow:hidden}' +
     '#paker-ad img{width:32px;height:32px;flex:none}#paker-ad img.wide{width:auto;max-width:100%;height:40px;object-fit:contain}#paker-ad b{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}' +
     '#paker-ad b,#paker-ad em{color:inherit}' +
-    '#paker-ad em{flex:none;font-style:normal;font-weight:700;border:1.5px solid var(--brand,#f08a24);border-radius:99px;padding:2px 12px}' +
+    '#paker-ad em{flex:none;font-style:normal;font-weight:700;border:1.5px solid var(--brand,#f97316);border-radius:99px;padding:2px 12px}' +
     'html.paker-ad-on{--paker-ad-h:48px}html.paker-ad-on body{box-sizing:border-box;padding-bottom:48px}' +
     '@media (max-width:480px){#paker-ad{gap:6px;padding:0 8px}#paker-ad em{padding:2px 8px}}' +
     '@media print{#paker-ad{display:none}html.paker-ad-on{--paker-ad-h:0px}html.paker-ad-on body{padding-bottom:0}}' +

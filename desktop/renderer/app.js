@@ -421,7 +421,7 @@
   function drawCapLive() {
     const L = state.live.cap;
     chart($('#capChart'), [
-      { x: L.w.map((_, i) => i), y: L.w, color: '#00a692', name: 'zapis' },
+      { x: L.w.map((_, i) => i), y: L.w, color: '#f97316', name: 'zapis' },
       { x: L.r.map((_, i) => i), y: L.r, color: '#fb8c00', name: 'odczyt' }
     ], { xmax: Math.max(L.w.length, L.r.length, 10), xFmt: (v) => Math.round(v) + ' blk' });
   }
@@ -497,7 +497,7 @@
   }
 
   // ───────── bufor SLC ─────────
-  function drawSlcLive() { const L = state.live.slc; chart($('#slcChart'), [{ x: L.x, y: L.y, color: '#00a692' }], { xFmt: (v) => v.toFixed(0) + ' GiB' }); }
+  function drawSlcLive() { const L = state.live.slc; chart($('#slcChart'), [{ x: L.x, y: L.y, color: '#f97316' }], { xFmt: (v) => v.toFixed(0) + ' GiB' }); }
 
   async function runSlc() {
     $('#slcPanel').hidden = false; $('#slcText').textContent = '';
@@ -513,7 +513,7 @@
       const hl = [], vl = [];
       if (a.burstMBps) hl.push({ y: a.burstMBps, color: '#43a047', label: `szczyt ${Math.round(a.burstMBps)} MB/s` });
       if (a.cacheBytes != null) { vl.push({ x: a.cacheBytes / G, color: '#e53935', label: `koniec bufora ≈ ${fn(a.cacheBytes / G, 1)} GiB` }); hl.push({ y: a.sustainedMBps, color: '#e53935', label: `po buforze ${Math.round(a.sustainedMBps)} MB/s` }); }
-      chart($('#slcChart'), [{ x: r.samples.map((s) => s.bytes / G), y: r.samples.map((s) => s.mbps), color: '#00a692' }], { xFmt: (v) => v.toFixed(0) + ' GiB', hlines: hl, vlines: vl });
+      chart($('#slcChart'), [{ x: r.samples.map((s) => s.bytes / G), y: r.samples.map((s) => s.mbps), color: '#f97316' }], { xFmt: (v) => v.toFixed(0) + ' GiB', hlines: hl, vlines: vl });
       $('#slcText').textContent = (r.cancelled ? 'Zatrzymano wcześniej. ' : '') + (r.error ? `Zapis przerwany (${r.error.code}). ` : '') + a.text;
   }
 
@@ -536,7 +536,7 @@
     const c = L.cells[idx];
     if (!c) L.cells[idx] = { ms: p.ms, err: p.err ? 1 : 0 }; else { c.ms = Math.max(c.ms, p.ms); if (p.err) c.err++; }
     L.x.push(p.done * 100); L.y.push(p.mbps || 0);
-    drawMap(L.cells); chart($('#surfChart'), [{ x: L.x, y: L.y, color: '#00a692' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
+    drawMap(L.cells); chart($('#surfChart'), [{ x: L.x, y: L.y, color: '#f97316' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
   }
 
   async function runSurface() {
@@ -557,7 +557,7 @@
   }
   function renderSurface(r) {
       drawMap(r.cells);
-      chart($('#surfChart'), [{ x: r.speedSeries.map((_, i) => i / r.speedSeries.length * 100), y: r.speedSeries, color: '#00a692' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
+      chart($('#surfChart'), [{ x: r.speedSeries.map((_, i) => i / r.speedSeries.length * 100), y: r.speedSeries, color: '#f97316' }], { xmax: 100, xFmt: (v) => v.toFixed(0) + '%' });
       $('#surfResult').innerHTML = `<div class="verdict ${r.verdict.level}">${esc((r.cancelled ? 'Zatrzymano. ' : '') + r.verdict.text)}</div>
         <div class="grid"><div class="card"><div class="k">Średnia prędkość</div><div class="v">${fn(r.avgMBps)} <small>MB/s</small></div></div>
         <div class="card"><div class="k">Min / maks.</div><div class="v">${fn(r.minMBps, 0)} / ${fn(r.maxMBps, 0)} <small>MB/s</small></div></div>

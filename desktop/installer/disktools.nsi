@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Disk Tools by Paker"
 !define EXE "Disk Tools by Paker.exe"
 !ifndef VERSION
-  !define VERSION "0.2.35"
+  !define VERSION "0.2.36"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"

@@ -89,11 +89,11 @@ function surfaceSection(s, v) {
 function buildHtml(data) {
   const when = new Date(data.generated || Date.now()).toLocaleString('pl-PL');
   return `<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>${esc(data.title || 'Raport dysku')}</title>
-<style>body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#263238;max-width:900px;margin:24px auto;padding:0 16px}
-h1{margin:0}h1 small{font-weight:400;color:#607d8b;font-size:14px}h2{margin:26px 0 6px;border-bottom:2px solid #00bfa5;padding-bottom:3px;font-size:17px}
-table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px solid #eceff1;text-align:left;padding:4px 8px}table:not(.grid) th{width:42%;color:#607d8b;font-weight:500}
-table.grid th{background:#eceff1}tr.bad td{color:#c62828;font-weight:600}.verdict{font-size:18px;font-weight:700;border:2px solid;border-radius:8px;padding:8px 12px}
-.note{color:#607d8b;font-size:12px}footer{margin-top:30px;color:#90a4ae;font-size:12px}</style></head><body>
+<style>body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#101828;max-width:900px;margin:24px auto;padding:0 16px}
+h1{margin:0}h1 small{font-weight:400;color:#4b5870;font-size:14px}h2{margin:26px 0 6px;border-bottom:2px solid #f97316;padding-bottom:3px;font-size:17px}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border-bottom:1px solid #e1e6ee;text-align:left;padding:4px 8px}table:not(.grid) th{width:42%;color:#4b5870;font-weight:500}
+table.grid th{background:#e1e6ee}tr.bad td{color:#c62828;font-weight:600}.verdict{font-size:18px;font-weight:700;border:2px solid;border-radius:8px;padding:8px 12px}
+.note{color:#4b5870;font-size:12px}footer{margin-top:30px;color:#90a4ae;font-size:12px}</style></head><body>
 <h1>${esc(data.title || 'Raport dysku')} <small>${esc(when)}</small></h1>
 ${driveSection(data.drive)}${smartSection(data.drive)}${capacitySection(data.capacity, data.assessment)}${stabilitySection(data.stability)}${benchSection(data.benchmark)}${slcSection(data.slc)}${surfaceSection(data.surface, data.surfaceVerdict)}
 <footer>Raport wygenerowany przez Disk Tools by Paker. Program niczego nie wysyła z komputera.</footer></body></html>`;
