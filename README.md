@@ -89,8 +89,7 @@ Darmowy program (GPL v3) do Windows i Linuksa, bez konta.
 - Producent kości NAND jest podawany tylko, gdy da się go ustalić; inaczej „nieustalono”.
 - SMART wymaga uprawnień administratora (w Windows program prosi o nie sam, w Linuksie uruchom przez sudo). Część obudów USB i kontrolerów RAID nie przekazuje SMART.
 
-## Dołączone narzędzia
-smartctl (smartmontools, GPL) do odczytu SMART i DiskSpd (Microsoft, MIT) do pomiaru prędkości w Windows. Nic nie trzeba doinstalowywać. Szczegóły: `desktop/vendor/THIRD-PARTY.txt`.
+Narzędzia do odczytu SMART i pomiaru prędkości są w programie, nic nie trzeba doinstalowywać. [Składniki](NOTICE.md)
 
 ## Rozwój
 Najpierw pobierz narzędzia: `tools/fetch-tools.ps1` (Windows) albo `sh tools/fetch-tools.sh` (Linux).
